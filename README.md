@@ -1,0 +1,2 @@
+# .github
+wrexer platform details
