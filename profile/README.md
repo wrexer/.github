@@ -21,7 +21,6 @@
 11. [Complete Prebuilt Catalog Reference (19 Stacks)](#11-complete-prebuilt-catalog-reference)
 12. [Pricing Table](#12-pricing-table)
 13. [Troubleshooting FAQ (Solve Common Issues Fast)](#13-troubleshooting-faq)
-14. [Architecture & Repository Layout](#14-architecture--repository-layout)
 
 ---
 
@@ -31,8 +30,8 @@
 1. Go to [https://wrexer.com](https://wrexer.com).
 2. Sign in with **Google**, **GitHub**, or click **Try Guest Preview** (read-only tour of the entire console without spending credits).
 3. On your first real sign-in, Wrexer automatically creates:
-   - Your isolated Kubernetes namespace (`user-<your-uuid>`).
-   - Strict tenant **NetworkPolicies** so databases and internal apps stay private to your account.
+   - Your isolated private network namespace.
+   - Strict network isolation rules so databases and internal apps stay private to your account.
    - Resource quotas and a default wallet (start with the **Free Tiny App** at ₹0/hr, or add credits starting at ₹50).
 
 ### Navigating the Console
@@ -48,7 +47,7 @@
 - **Activity Log (`/activity`):** Complete audit trail of deployments, restarts, rollbacks, DB operations, scaling, and security events.
 
 ### Core Isolation Rule (Why Everything Works Cleanly)
-Every account has its own private namespace (`user-<uuid>`):
+Every account runs inside its own isolated private namespace:
 - **Internal DNS** lets any App talk directly to another App or PostgreSQL database **over the private cluster network** with zero internet exposure.
 - **Public HTTPS Ingress** routes traffic through Traefik to your App's `container_port` (or your MicroVM's `http_port`) automatically.
 - **PostgreSQL 16** never exposes port `5432` to the public internet — only your apps inside your namespace can connect.
@@ -78,7 +77,7 @@ Every account has its own private namespace (`user-<uuid>`):
 ### Reading Your App Row
 Every App row displays 3 crisp lines:
 1. **Name & Badges:** Click the name to open the slide-over **Inspect** drawer; check `Running`/`Stopped`, `Kata`, and `HPA` pills.
-2. **Image, Specs & Internal DNS:** Shows full Docker image, replica count, plan, port, and a **copy button** for the internal ClusterIP / DNS (`app-<id>.user-<uid>.svc.cluster.local:<port>`).
+2. **Image, Specs & Internal DNS:** Shows full Docker image, replica count, plan, port, and a **copy button** for the internal ClusterIP / DNS (`app-<id>.<namespace>.svc.cluster.local:<port>`).
 3. **Full Public URL Row (always below):** Shows the complete `https://...wrexer.com` default URL (never truncated), plus any attached free alias and verified custom domains.
 
 ### App Actions & Manage Modal (6 Tabs)
@@ -100,7 +99,7 @@ Every App row displays 3 crisp lines:
 
 ## 3. Connecting Services Together
 
-Because every resource inside your account shares the private namespace `user-<your-uuid>`, connecting them is fast, encrypted inside the cluster mesh, and never crosses the public internet.
+Because every resource inside your account shares your private namespace, connecting them is fast, isolated inside the cluster mesh, and never crosses the public internet.
 
 ### A. App → Managed PostgreSQL 16 (Recommended: 1-Click)
 1. Provision a PostgreSQL instance in **Databases**.
@@ -166,9 +165,9 @@ Because every resource inside your account shares the private namespace `user-<y
 
 ## 4. Git Push CI/CD
 
-Wrexer includes a hardened **Kaniko v1.23.2** container builder that clones your repo inside an ephemeral pod, builds your `Dockerfile`, pushes an immutable `:sha-<7>` tag (plus `:latest`) to your registry, rolls out your app, saves a rollback revision, and notifies you.
+Wrexer includes a managed container builder that clones your repository inside an ephemeral build pod, builds your `Dockerfile`, pushes an immutable `:sha-<7>` tag (plus `:latest`) to your registry, rolls out your app, saves a rollback revision, and notifies you.
 
-> **Prerequisite:** Free Tiny apps (`p-tiny`) cannot trigger Kaniko builds (`402`). Upgrade to `Small` or higher first.
+> **Prerequisite:** Free Tiny apps (`p-tiny`) cannot trigger Git builds (`402`). Upgrade to `Small` or higher first.
 
 ### Step 1: Save a Container Registry (One-Time)
 1. Open **Settings → Registries**.
@@ -181,7 +180,7 @@ Wrexer includes a hardened **Kaniko v1.23.2** container builder that clones your
 ### Step 2: Connect GitHub (For Private Repos)
 - **Option 1 (OAuth):** Open **Settings → GitHub** → click **Connect GitHub** to authorize `repo` scope and browse all your public & private repositories directly inside the dropdown.
 - **Option 2 (Personal Access Token):** Save a GitHub PAT (`repo` read access) in **Settings → GitHub**, **or** enter a **per-app Git Token** directly inside the app's **Manage → Git Deploy** tab.
-  - Tokens are injected exclusively via Kubernetes `secretKeyRef` (`GIT_TOKEN` + `GIT_PULL_METHOD=http`) — never passed on CLI arguments or printed in logs.
+  - Tokens are injected exclusively as secure secret environment variables — never passed on CLI arguments or printed in logs.
 
 ### Step 3: Link Repo & Push-to-Deploy Webhook
 1. Open **Apps** → click **Manage** on your app → **Git Deploy** tab.
@@ -265,7 +264,7 @@ Wrexer offers two Kubernetes tiers under **Kubernetes** (`/clusters`):
 
 | Tier | Architecture | Best For | Key Features |
 |---|---|---|---|
-| **Tier 1: vCluster v1.36** (`runc` or `Kata`) | Virtual control plane in an isolated namespace | Fast dev/staging K8s, Helm charts, CI testing | Boots in ~20s, downloadable `kubeconfig`, Web `kubectl`, resize, optional Kata pod isolation |
+| **Tier 1: vCluster** (`runc` or `Kata`) | Virtual control plane in an isolated namespace | Fast dev/staging K8s, Helm charts, CI testing | Boots in ~20s, downloadable `kubeconfig`, Web `kubectl`, resize, optional Kata pod isolation |
 | **Tier 2: Firecracker K3s** (`1` or `2+` nodes) | Dedicated Ubuntu KVM MicroVMs running real K3s | Production K8s learning, full node access, DaemonSets/CNI | Root SSH per node, **Add / Remove Worker Nodes** (hourly price updates dynamically!), `kubeconfig`, Web SSH & node logs |
 
 ### Connecting Locally with `kubectl`
@@ -290,7 +289,7 @@ In Tier 1 **vCluster** (`runc` & `Kata`), namespace `ResourceQuota` enforces CPU
 
 ## 7. Linux MicroVMs
 
-Full **Ubuntu 24.04 LTS** or **22.04 LTS** Firecracker KVM instances running an independent Linux 6.18 kernel with passwordless `sudo` and persistent LVM thin-pool storage.
+Full **Ubuntu 24.04 LTS** or **22.04 LTS** Firecracker KVM instances running an independent Linux kernel with passwordless `sudo` and persistent LVM thin-pool storage.
 
 ### Launching a MicroVM
 1. Open **Linux MicroVMs** → **Launch MicroVM**.
@@ -358,7 +357,7 @@ Every App and MicroVM supports **up to 2 URLs**:
 ### Connecting Your Own Custom Domain (Automatic Let's Encrypt HTTPS)
 1. Go to **Domains & Aliases** → enter `app.yourdomain.com` → **Add Custom Domain**.
 2. Add the two DNS records shown on the card at your registrar (GoDaddy, Namecheap, Cloudflare, Route53, etc.):
-   - **`A` Record:** Host `app.yourdomain.com` → IP shown on card (`139.99.105.112`).
+   - **`A` Record:** Host `app.yourdomain.com` → **the IP address displayed on your domain card**.
    - **`TXT` Record:** Host `_wrexer-verify.app.yourdomain.com` → verification token shown on card.
    - *Cloudflare tip:* Start with **DNS Only (grey cloud)** so DNS verification and Let's Encrypt HTTP-01 certificate issuance succeed immediately.
 3. Click **Verify DNS** (DNS changes usually propagate in 1–5 minutes).
@@ -370,10 +369,8 @@ Every App and MicroVM supports **up to 2 URLs**:
 ## 9. Billing, Wallet Reserve Holds, Custom Top-Ups & Invoices
 
 ### How Prepaid Hourly Billing Works (No Surprise Bills)
-1. **Top up credits:** Go to **Billing & Usage** (`/billing`). Choose presets (**₹50, ₹100, ₹200, ₹500**) or click **Custom Amount** to enter any whole INR value from **₹1,000 to ₹2,000**.
-2. **Checkout:**
-   - **Cashfree (INR):** UPI, Debit/Credit Cards, NetBanking (instant credit).
-   - **PayPal (USD):** Global cards/PayPal balance *(temporarily paused while live account activation completes — use Cashfree in the meantime)*.
+1. **Top up credits:** Go to **Billing & Usage** (`/billing`). Choose presets (**₹50, ₹100, ₹200, ₹500**) or click **Custom Amount** to enter any whole INR value from **₹1,000 to ₹20,000**.
+2. **Checkout:** Pay securely via **Cashfree (INR)** using UPI, Debit/Credit Cards, or NetBanking for instant wallet credit.
 3. **1-Hour Reserve Hold:** When you launch/start a resource, Wrexer temporarily moves 1 hour of its cost from **Available** → **Reserved** (`Start Reserve Hold`).
 4. **10-Second Settlement Ticks:** As workloads run, usage burns continuously in integer paise.
 5. **Stop / Delete Refund:** When you stop or delete a resource, Wrexer posts a **Usage Receipt (`pod_burn_receipt`)** for the exact seconds it ran and **immediately refunds any unused reserve** back to your Available balance!
@@ -399,12 +396,12 @@ Open **Settings** (`/settings`, 8 tabs):
    curl -H "Authorization: Bearer <your-api-key>" https://wrexer.com/api/apps
    ```
 3. **Registries:** Save multiple private Docker registry logins (`docker.io`, `ghcr.io`, `registry.gitlab.com`, custom).
-4. **GitHub:** Link GitHub via OAuth (`repo` scope) or save a Personal Access Token for private Kaniko builds and repo listing.
+4. **GitHub:** Link GitHub via OAuth (`repo` scope) or save a Personal Access Token for private Git builds and repo listing.
 5. **SSH Keys:** Save your local `ed25519` public keys once (fingerprint verified) and insert them with 1 click when launching Linux MicroVMs.
 6. **Billing & GSTIN:** Legal name, company, address, and GSTIN for receipts.
 7. **Alerts:** Configure low-balance warning threshold and email event toggles.
 8. **Security:**
-   - **Log out all devices:** Increments `token_version` server-side to immediately invalidate every active JWT cookie across browsers.
+   - **Log out all devices:** Immediately invalidates every active session across all browsers and devices.
    - **Delete account:** Permanently deletes account & resources (requires typing `DELETE`).
 
 ---
@@ -429,7 +426,7 @@ Open **Settings** (`/settings`, 8 tabs):
 | **MinIO Object Store** | Storage & DevTools | `9001` | `p-medium` | Console `:9001`, S3 API `:9000` internal. Requires `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` |
 | **HTTP Echo / Whoami** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; debug headers & routing |
 | **IT-Tools** | Storage & DevTools | `80` | `p-small` | Developer utilities suite |
-| **Grafana** | Storage & DevTools | `3000` | `p-small` | Pinned `11.3.1`, sign-ups off. Requires `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD` |
+| **Grafana** | Storage & DevTools | `3000` | `p-small` | Sign-ups disabled by default. Requires `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD` |
 | **Uptime Kuma** | Storage & DevTools | `3001` | `p-small` | HTTP/TCP/ping monitor dashboard |
 | **Vaultwarden** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; set `SIGNUPS_ALLOWED=false` after setup |
 
@@ -487,7 +484,7 @@ By design, managed PostgreSQL 16 instances have **no public IP or port** — the
 - Append `?sslmode=disable` if your ORM tries TLS against the private mesh endpoint.
 
 ### Git Deploy build fails or returns `401` / `402` / `409`
-- **`402`:** Free Tiny apps cannot run Kaniko builds — upgrade plan to `Small+`.
+- **`402`:** Free Tiny apps cannot run Git builds — upgrade plan to `Small+`.
 - **`409`:** Another build is already running for that app — wait for it or click **Cancel**.
 - **Private repo clone fails:** Re-check **Private repository** toggle and verify your GitHub OAuth connection or PAT (`repo` scope) in **Settings → GitHub**.
 - **Registry push denied:** Re-save your registry PAT (`write:packages` for GHCR, Read & Write for Docker Hub) in **Settings → Registries**.
@@ -513,18 +510,5 @@ Compute billing drops to **₹0/hr** when stopped. Only **persistent NVMe/LVM di
 Open a ticket at **Support** (`/support`) and include your App/DB/VM name, ID, and relevant error snippet from **Events** or **Logs** — or email `founder@wrexer.com`.
 
 ---
-
-## 14. Architecture & Repository Layout
-
-```text
-wrexer/
-├── control-plane-backend/    # Express + PG + Redis + Socket.IO + K8s/Flintlock/Kaniko/Billing (v0.5.1)
-├── control-plane-frontend/   # React 19 + Vite + Tailwind v4 user console & SEO landing pages (v0.5.2)
-├── control-plane-admin/      # Next.js 16 operator console (monitoring, nodes, builds, audit, finance) (v0.3.3)
-└── control-plane-k8s/        # Helm chart (ArgoCD GitOps) + VictoriaMetrics/Grafana observability stack
-```
-
-- **Cluster Mesh:** Multi-node K3s over WireGuard (`10.99.0.0/24`); Primary is tainted infra-only (`wrexer.com/role=infra:NoSchedule`); tenant workloads schedule strictly on KVM worker nodes (`wrexer.com/role=worker`).
-- **Observability:** VictoriaMetrics scrapes `/api/metrics` every 30s (`wrexer-obs`); Grafana at `/grafana/`, ArgoCD at `/argocd/`.
 
 © 2026 **Wrexer Cloud** ([wrexer.com](https://wrexer.com)) · House No. 895, Sudhakar Nagar, Satara Parisar, Chhatrapati Sambhajinagar, Maharashtra, India.
