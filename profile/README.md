@@ -1,253 +1,530 @@
+# Wrexer Cloud — Complete User Guide & Platform Handbook
 
-# Wrexer Cloud — User & Platform Guide
+> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (with public & private GitHub CI/CD)**, **hardware-isolated Kata MicroVM pods**, **private NVMe PostgreSQL 16 databases**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — all from a single prepaid INR/USD wallet with **minute-level billing** and **₹0/hr compute when paused**.
 
-> **Deploy Docker apps, Kata MicroVM pods, private PostgreSQL 16 databases, persistent Firecracker Linux MicroVMs, and dedicated Kubernetes clusters from one unified control plane.**
-
-🌐 **Website:** [https://wrexer.com](https://wrexer.com) · **Founder & Architecture:** [wrexer.com/about](https://wrexer.com/about) · **Support:** `founder@wrexer.com`
+**Support:** `founder@wrexer.com` · In-console tickets at `/support` · Status endpoint: `/api/status`
 
 ---
 
 ## Table of Contents
 
-1. [Quick Start (First 2 Minutes)](#1-quick-start-first-2-minutes)
-2. [Navigation & Workspace Overview](#2-navigation--workspace-overview)
-3. [Apps & Prebuilt Stacks (Docker & Kata Pods)](#3-apps--prebuilt-stacks-docker--kata-pods)
-4. [Managed PostgreSQL 16 Databases](#4-managed-postgresql-16-databases)
-5. [EC2 Firecracker MicroVMs (Linux VMs, Volumes & Snapshots)](#5-ec2-firecracker-microvms-linux-vms-volumes--snapshots)
-6. [Managed Kubernetes Clusters (vCluster & Firecracker K3s)](#6-managed-kubernetes-clusters-vcluster--firecracker-k3s)
-7. [Custom Domains & Free `*.wrexer.com` Subdomains](#7-custom-domains--free-wrexercom-subdomains)
-8. [Billing, Wallet Top-Ups & Pricing](#8-billing-wallet-top-ups--pricing)
-9. [Profile Settings, Private Docker Hub & Support](#9-profile-settings-private-docker-hub--support)
+1. [Quick Start & Concepts](#1-quick-start--concepts)
+2. [Apps & Prebuilt Templates Guide](#2-apps--prebuilt-templates-guide)
+3. [Connecting Services Together (App ↔ DB ↔ Redis ↔ App)](#3-connecting-services-together)
+4. [Git Push CI/CD (Public & Private Repos + Multi-Registry)](#4-git-push-cicd)
+5. [Managed PostgreSQL 16 Guide](#5-managed-postgresql-16-guide)
+6. [Managed Kubernetes Clusters (vCluster & Firecracker K3s)](#6-managed-kubernetes-clusters)
+7. [Linux MicroVMs (Firecracker KVM, SSH, LVM Disks & Snapshots)](#7-linux-microvms)
+8. [Domains, Free Aliases & Custom Domain HTTPS](#8-domains-free-aliases--custom-domain-https)
+9. [Billing, Wallet Reserve Holds, Custom Top-Ups & Invoices](#9-billing-wallet-reserve-holds-custom-top-ups--invoices)
+10. [Account Settings, API Keys, SSH Keys & Security](#10-account-settings-api-keys-ssh-keys--security)
+11. [Complete Prebuilt Catalog Reference (19 Stacks)](#11-complete-prebuilt-catalog-reference)
+12. [Pricing Table](#12-pricing-table)
+13. [Troubleshooting FAQ (Solve Common Issues Fast)](#13-troubleshooting-faq)
+14. [Architecture & Repository Layout](#14-architecture--repository-layout)
 
 ---
 
-## 1. Quick Start (First 2 Minutes)
+## 1. Quick Start & Concepts
 
-1. **Sign In:** Go to [https://wrexer.com](https://wrexer.com) and click **Continue with Google** or **Continue with GitHub**. Wrexer automatically provisions your isolated tenant workspace.
-2. **Choose Display Currency:** Click the **`₹ INR` / `$ USD`** toggle in the top navigation bar (or in **Profile & Settings**) anytime to view all pricing, wallet balances, and burn rates in your preferred currency (`$1 = ₹85`).
-3. **Top Up Wallet (Optional for Free Tier):**
-   - Your account can launch **1 Free `Tiny` App** (`100m CPU`, `128Mi RAM`) at `₹0/hr`.
-   - For paid Apps, Databases, MicroVMs, or Kubernetes clusters, open **Billing & Usage** and top up enough balance to cover the **1-hour reserve hold** of the plan you want.
-4. **Deploy Your First Workload:** Press **`⌘K`** (macOS) or **`Ctrl+K`** (Windows/Linux) anywhere inside the console — or click **Deploy New App** from **Overview**.
+### Signing In
+1. Go to [https://wrexer.com](https://wrexer.com).
+2. Sign in with **Google**, **GitHub**, or click **Try Guest Preview** (read-only tour of the entire console without spending credits).
+3. On your first real sign-in, Wrexer automatically creates:
+   - Your isolated Kubernetes namespace (`user-<your-uuid>`).
+   - Strict tenant **NetworkPolicies** so databases and internal apps stay private to your account.
+   - Resource quotas and a default wallet (start with the **Free Tiny App** at ₹0/hr, or add credits starting at ₹50).
 
----
+### Navigating the Console
+- **Sidebar (`Project`):**
+  - `Overview` (`/dashboard`) — Unified view of every app, database, cluster, MicroVM, and active burn/hr.
+  - `Apps` (`/apps`) — Prebuilt 19-stack catalog, custom Docker apps, Git CI, scaling, and shells.
+  - `Databases` (`/databases`) — Private Kata-isolated PostgreSQL 16 instances.
+  - `Kubernetes` (`/clusters`) — vCluster (`runc`/`Kata`) and Firecracker K3s multi-node clusters.
+  - `Linux MicroVMs` (`/vms`) — Persistent Ubuntu 24.04/22.04 Firecracker KVM machines, `/mnt/data` volumes, and snapshots.
+- **Global Search (`⌘K` / `Ctrl+K`):** Jump instantly to any page, app, database, MicroVM, cluster, or verified domain.
+- **Currency Switcher:** Toggle live display between **₹ INR** and **$ USD** (`$1 = ₹85`). Your choice persists across sessions in `/settings`.
+- **Notifications Bell:** Receive real-time build completions, DB clone notifications, and low-balance warnings.
+- **Activity Log (`/activity`):** Complete audit trail of deployments, restarts, rollbacks, DB operations, scaling, and security events.
 
-## 2. Navigation & Workspace Overview
-
-Once signed in, the left sidebar groups every feature into three sections:
-
-- **Project**
-  - **Overview** (`/dashboard`): Unified view of all active Apps, Databases, Kubernetes Clusters, and EC2 MicroVMs with quick filters, search, live CPU/RAM gauges, hourly burn summary, and the **One-Click Prebuilt Catalog**.
-  - **Apps** (`/apps`): Container workloads (`runc` & `Kata` MicroVM pods).
-  - **Databases** (`/databases`): Private NVMe-backed PostgreSQL 16 instances.
-  - **Kubernetes** (`/clusters`): Dual-tier Managed Kubernetes (`vCluster` and `Firecracker K3s`).
-  - **EC2 MicroVMs** (`/vms`): Persistent Ubuntu KVM MicroVMs, Data Volumes, and Snapshots.
-- **Network & Billing**
-  - **Domains & Aliases** (`/domains`): Bring-Your-Own Custom Domains (`BYOD`) and free `*.wrexer.com` aliases.
-  - **Billing & Usage** (`/billing`): Wallet balance, Cashfree/PayPal recharge, per-service burn breakdown, and hourly transaction ledger.
-- **Account**
-  - **Profile & Settings** (`/settings`): Account info, currency preference, and private Docker Hub registry credentials.
-  - **Support** (`/dashboard/support`): Direct support tickets tracked inside your console.
-
----
-
-## 3. Apps & Prebuilt Stacks (Docker & Kata Pods)
-
-Use **Apps** (`/apps`) to run web APIs, background workers, reverse proxies, dashboards, or any containerized app.
-
-### Option A: One-Click Prebuilt Catalog
-From **Overview** or **Apps**, pick from 14+ preconfigured stacks (ports, startup flags, and env var templates included):
-- **Databases & Cache:** PostgreSQL 16, Redis 7, Adminer, pgAdmin, RabbitMQ
-- **Automation & Monitoring:** n8n Workflows, Uptime Kuma, Grafana
-- **Web, CMS & Storage:** Nginx, Caddy, WordPress, Ghost CMS, MinIO S3, IT-Tools, HTTP Echo (`whoami`)
-
-### Option B: Custom Docker Image
-1. Open **Apps → Deploy App**.
-2. Enter an **App Name** and any public or private **Docker Image** (e.g., `ghcr.io/org/api:latest`, `node:20-alpine`, `python:3.12-slim`) + **Container Port** (default `80` / `3000` / `8000`).
-3. Choose a **Compute Tier**:
-   - **Standard (`runc`)**: `Tiny (Free)` up to `XLarge` (`4 vCPU / 4Gi RAM`) — best cost efficiency for web apps and APIs.
-   - **Kata MicroVM (`Kata Small / Medium / Large`)**: Hardware-virtualized MicroVM isolation per pod — ideal for untrusted workloads or sandboxed code execution.
-4. *(Optional)* Expand **Advanced Options** to set:
-   - **Environment Variables** (`KEY=value` rows or bulk **Paste `.env`** import)
-   - **Startup Command & Arguments**
-   - **Replicas**
-   - **Free `*.wrexer.com` Subdomain Slug**
-   - **Loopback Proxy Sidecar** *(only if your container binds strictly to `127.0.0.1` instead of `0.0.0.0`)*
-5. Click **Deploy App**. Wrexer automatically provisions an HTTPS endpoint (`https://app-<name>-<id>.wrexer.com`).
-
-> **Storage Note:** Standard app containers include a `2Gi` isolated ephemeral container workspace (`ephemeral-storage`). Use **Managed PostgreSQL** or **EC2 MicroVMs** for persistent storage.
-
-### Managing Running Apps
-Every App card keeps consistent controls in fixed positions:
-- **`Start` / `Stop`**: Pause an app anytime to drop compute billing to `₹0/hr` while keeping its URL, custom domains, and environment variables intact *(note: local ephemeral container files reset on stop)*.
-- **`Shell`**: Open an interactive browser terminal (`xterm.js` PTY) inside your running container *(disabled while stopped)*.
-- **`Inspect`**: Opens the right-hand **Inspector Drawer** with 4 tabs:
-  - **Overview**: Live CPU & RAM telemetry, internal Kubernetes DNS (`app-<id>.user-<id>.svc.cluster.local:<port>`), private IP, uptime, and public URLs.
-  - **Logs**: Real-time container stdout/stderr logs with keyword search and auto-refresh.
-  - **Variables & Config**: Update Docker image, port, replicas, command/args, or `.env` variables and trigger a rolling update.
-  - **Settings**: Scale plan size or inspect workload configuration.
-- **`Delete`**: Permanently removes the deployment, ingress, and billing timer.
+### Core Isolation Rule (Why Everything Works Cleanly)
+Every account has its own private namespace (`user-<uuid>`):
+- **Internal DNS** lets any App talk directly to another App or PostgreSQL database **over the private cluster network** with zero internet exposure.
+- **Public HTTPS Ingress** routes traffic through Traefik to your App's `container_port` (or your MicroVM's `http_port`) automatically.
+- **PostgreSQL 16** never exposes port `5432` to the public internet — only your apps inside your namespace can connect.
 
 ---
 
-## 4. Managed PostgreSQL 16 Databases
+## 2. Apps & Prebuilt Templates Guide
 
-Use **Databases** (`/databases`) for production-ready, persistent NVMe PostgreSQL 16 instances.
+### Option A: Deploy a One-Click Prebuilt Stack
+1. Open **Apps** → click **Deploy App**.
+2. Stay on **Prebuilt Catalog**, filter by category or search (e.g. `n8n`, `redis`, `pocketbase`, `meilisearch`, `vaultwarden`, `adminer`, `grafana`).
+3. Click a template card. Image name, default port, startup args, and required env keys pre-fill automatically.
+4. Fill in any required environment variables (marked clearly — e.g. `MEILI_MASTER_KEY`, `RABBITMQ_DEFAULT_PASS`).
+5. Pick a plan (**Tiny Free** for eligible lightweight images like Nginx, Caddy, Whoami, PocketBase, Vaultwarden) and click **Deploy**.
 
-### Creating a Database
-1. Go to **Databases → Create Database**.
-2. Enter a **Database Name** and choose a plan:
-   - **DB Small:** `500m CPU · 1Gi RAM · 5Gi NVMe`
-   - **DB Medium:** `1000m CPU · 2Gi RAM · 10Gi NVMe`
-   - **DB Large:** `2000m CPU · 4Gi RAM · 20Gi NVMe`
-3. Click **Launch Database**. Credentials (`username`, `password`, `database`) are generated automatically and displayed once — or copy the full URI anytime from your database card using **`Copy URI`**.
+### Option B: Deploy Any Custom Docker Image
+1. Open **Apps** → **Deploy App** → **Custom Docker**.
+2. Fill in:
+   - **App Name:** Unique lowercase label (e.g. `my-api`).
+   - **Docker Image:** Full image path (e.g. `nginx:alpine`, `node:20-alpine`, `ghcr.io/your-org/app:v1`, or your private Docker Hub/GHCR image after saving registry creds in **Settings → Registries**).
+   - **Container Port:** The exact TCP port your server listens on inside the container (e.g. `3000` for Node/Next.js, `8000` for FastAPI/Django, `8080` for Go/Java, `80` for Nginx). **Your server MUST bind to `0.0.0.0`, NOT `127.0.0.1`!**
+   - **Command / Args (Optional):** Override container entrypoint/args if needed (e.g. `["redis-server", "--save", "60", "1"]`).
+   - **Environment Variables:** Add key/value rows or click **Bulk Paste `.env`** to paste an entire `.env` file at once.
+   - **Plan & Runtime:** Choose standard `runc` (cheapest, fastest) or **Kata MicroVM** (dedicated VM kernel per pod for untrusted or security-sensitive workloads).
+   - **Replicas:** Start with `1` (scale up or enable HPA anytime).
 
-### Connecting Apps to Your Database
-- **Private Network Security:** Databases bind strictly inside your isolated tenant Kubernetes NetworkPolicy — **no public port is exposed to the internet**.
-- **Internal DNS Host:** Connect from any App in your account using the private DNS hostname shown on the card:
-  ```text
-  db-<short-id>.user-<user-id>.svc.cluster.local:5432
-  ```
-- **Web Admin UI:** To browse tables visually in a browser, launch **Adminer** or **pgAdmin** from **Overview → Prebuilt Templates** inside the same account and enter your internal DNS host.
+### Reading Your App Row
+Every App row displays 3 crisp lines:
+1. **Name & Badges:** Click the name to open the slide-over **Inspect** drawer; check `Running`/`Stopped`, `Kata`, and `HPA` pills.
+2. **Image, Specs & Internal DNS:** Shows full Docker image, replica count, plan, port, and a **copy button** for the internal ClusterIP / DNS (`app-<id>.user-<uid>.svc.cluster.local:<port>`).
+3. **Full Public URL Row (always below):** Shows the complete `https://...wrexer.com` default URL (never truncated), plus any attached free alias and verified custom domains.
 
-### Managing Databases
-- **`Start` / `Stop`**: Pause database compute billing (`₹0/hr` compute) while preserving your persistent NVMe volume (`₹0.03/GiB/hr` storage continues while stopped so data is safe).
-- **`Shell`**: Launch an interactive browser **`psql`** terminal directly connected to your database *(disabled while stopped)*.
-- **`Backup`**: Download an instant **`pg_dump` `.sql` export** straight from your browser.
-- **`Delete`**: Permanently destroys the database pod and its NVMe volume after confirmation.
+### App Actions & Manage Modal (6 Tabs)
+- **Start / Stop:** Stops container pods (`₹0/hr` compute billing) while preserving your URL, custom domains, env vars, and Git config. *Note: ephemeral container filesystem resets on stop/restart.*
+- **Restart:** Triggers a zero-downtime rolling restart.
+- **Shell:** Opens an interactive browser `xterm.js` terminal inside the running container.
+- **Inspect Drawer:** Live container logs (filterable, auto-refreshing), env var editor, command/port editor, free alias manager, and settings.
+- **Manage Modal:**
+  1. **Scale & HPA:** Resize CPU/RAM plan or configure **Horizontal Pod Autoscaling** (min/max replicas + CPU utilization target %).
+  2. **Git Deploy:** Connect public/private GitHub repos (details in [Section 4](#4-git-push-cicd)).
+  3. **Revisions:** View past image/plan/replica deployments and trigger a **1-click rollback**.
+  4. **Link DB:** Select any of your managed PostgreSQL databases to automatically inject `DATABASE_URL` into the app and redeploy.
+  5. **Events:** Live Kubernetes pod phase, restart counter, crash reason (`OOMKilled`, `CrashLoopBackOff`, `ImagePullBackOff`), and warning events.
+  6. **Metrics:** 24-hour CPU (`m`) and RAM (`Mi`) sparkline charts.
 
----
-
-## 5. EC2 Firecracker MicroVMs (Linux VMs, Volumes & Snapshots)
-
-Use **EC2 MicroVMs** (`/vms`) when you need a dedicated Ubuntu Linux OS with hardware KVM isolation, root `sudo` access, Docker/systemd support, persistent storage, and snapshots.
-
-### Launching a MicroVM
-1. Go to **EC2 MicroVMs → Launch MicroVM**.
-2. Configure your instance:
-   - **VM Name** and **Plan** (`EC2 Micro`: `1 vCPU / 1Gi`, `EC2 Small`: `2 vCPU / 2Gi`, `EC2 Medium`: `2 vCPU / 4Gi`).
-   - **OS Image:** `Ubuntu 24.04 LTS` (Noble Numbat) or `Ubuntu 22.04 LTS` (Jammy Jellyfish), **or boot directly from an existing Snapshot**.
-   - **Root Disk Size (LVM):** `5Gi`, `10Gi`, `20Gi`, or `40Gi` persistent NVMe thin-pool root volume.
-   - *(Optional)* **Advanced Options:** Custom **HTTP Ingress Port** (default `80`) routed to `https://vm-<name>-<id>.wrexer.com`, and/or your personal **SSH Public Key** (`~/.ssh/id_ed25519.pub`).
-3. Click **Launch MicroVM**. Cloud-init finishes configuring SSH in ~20 seconds.
-
-### Connecting to Your MicroVM
-- **Browser Web SSH (`Shell`):** Click **`Shell`** on any running VM card for an instant root-sudo browser terminal (`ubuntu` user).
-- **Local Terminal SSH (`SSH Key`):** Click **`SSH Key`** to download the auto-generated `.pem` private key, then run the copyable command displayed on the card:
-  ```bash
-  chmod 400 <vm-name>.pem
-  ssh -i <vm-name>.pem -p <ssh-port> ubuntu@<ssh-host>
-  ```
-- **Automatic HTTPS Endpoint:** Any web service running on your MicroVM's configured HTTP port is automatically served over HTTPS at its `*.wrexer.com` URL (or attach a custom domain in **Domains & Aliases**).
-
-### Power Control, Snapshots & Persistent Data Volumes (`/mnt`)
-- **`Start` / `Stop`:** Cleanly stop a MicroVM to pause compute billing (`₹0/hr`) while preserving your installed software, OS configuration, and LVM root disk (`₹0.03/GiB/hr` disk rate applies while stopped). Start it back up anytime.
-- **`Snapshot` (Copy-on-Write):** Click **`Snapshot`** on any MicroVM to capture an instant Copy-on-Write image of its root filesystem (`₹0.03/GiB/hr`). Launch new identical MicroVMs from that snapshot under **OS / Boot Source**.
-- **Movable Data Volumes (`/mnt`):**
-  1. Scroll to **Persistent Data Volumes** on the **EC2 MicroVMs** page and click **Create Volume** (`1Gi`, `5Gi`, `10Gi`, `20Gi`, or `40Gi`).
-  2. Click **Attach** and choose a target MicroVM. Wrexer attaches the NVMe block device and mounts it automatically at **`/mnt`** inside the MicroVM.
-  3. Click **Detach** anytime to unmount cleanly and move the disk (with all your data intact) to another MicroVM.
-- **`Delete`:** Terminates the MicroVM and deletes its root LVM disk (any attached Data Volumes are safely unmounted and marked `available`).
+> **Important Ephemeral Storage Note:** Regular Apps do **not** attach persistent PVCs yet. Store durable data in **Managed PostgreSQL 16**, an external S3/object store, or deploy stateful self-hosted tools on a **Linux MicroVM** (which has persistent LVM root + movable `/mnt/data` volumes).
 
 ---
 
-## 6. Managed Kubernetes Clusters (vCluster & Firecracker K3s)
+## 3. Connecting Services Together
 
-Use **Kubernetes** (`/clusters`) to provision isolated Kubernetes control planes you can manage with `kubectl` and `helm`.
+Because every resource inside your account shares the private namespace `user-<your-uuid>`, connecting them is fast, encrypted inside the cluster mesh, and never crosses the public internet.
 
-### Choosing a Tier
-- **Tier 1 — Virtual Clusters (`vCluster` v1.36, ready in ~20s):**
-  - `Cluster Starter` (`2 vCPU / 2Gi / 10Gi PVC`) & `Cluster Pro` (`4 vCPU / 4Gi / 25Gi PVC`) — fast standard `runc` pod scheduling.
-  - `Kata Cluster Starter` & `Kata Cluster Pro` — every pod inside your cluster runs hardware-virtualized inside a **Kata MicroVM**.
-  - *Security note:* Host namespaces enforce Kubernetes PodSecurity `baseline` and disable host `NodePort` / `LoadBalancer` bindings.
-- **Tier 2 — Dedicated Firecracker K3s KVM Nodes (ready in ~45s):**
-  - `Firecracker K8s Starter` (`2 vCPU / 2Gi / 5Gi LVM · 1 Dedicated KVM Node`)
-  - `Firecracker K8s Multi-Node` (`3 vCPU / 3Gi / 10Gi LVM · 2 KVM Nodes: Control Plane + Worker`)
-  - Gives you dedicated Ubuntu KVM nodes with full K3s OS, per-node `5Gi` LVM disk quotas, and direct node SSH.
+### A. App → Managed PostgreSQL 16 (Recommended: 1-Click)
+1. Provision a PostgreSQL instance in **Databases**.
+2. Open **Apps** → click **Manage** on your app → go to **Link DB**.
+3. Pick your database and click **Link Database**.
+4. Wrexer automatically sets `DATABASE_URL` inside your app's environment and rolls out the update.
 
-### Using & Managing Your Cluster
-1. **Local `kubectl` / `Helm`:** Click **`Kubeconfig`** on the cluster card, download the file, and run locally:
+### B. App → Managed PostgreSQL 16 (Manual)
+1. On **Databases**, click **Copy URI** to copy:
+   ```text
+   postgresql://<db_user>:<db_password>@db-<shortId>.user-<userId>.svc.cluster.local:5432/<db_name>
+   ```
+2. Paste it into your app's env vars as `DATABASE_URL` (via **Inspect → Variables**).
+3. Connection examples inside your app:
+   - **Node.js (`pg`):**
+     ```js
+     import pg from 'pg';
+     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+     ```
+   - **Prisma (`schema.prisma`):**
+     ```prisma
+     datasource db {
+       provider = "postgresql"
+       url      = env("DATABASE_URL")
+     }
+     ```
+   - **Python (`psycopg` / SQLAlchemy):**
+     ```python
+     import os, psycopg
+     conn = psycopg.connect(os.environ["DATABASE_URL"])
+     ```
+   - *SSL Note:* Internal cluster connections do not require `?sslmode=require`; if your ORM forces TLS, pass `?sslmode=disable`.
+
+### C. App → App (Microservice to Microservice / API → Worker)
+1. On the target app row in **Apps**, click the **copy icon** beside its internal IP to copy its Kubernetes DNS:
+   ```text
+   app-<shortId>.user-<userId>.svc.cluster.local:<internalPort>
+   ```
+2. Call it directly over HTTP/TCP from any other app in your namespace (e.g. `http://app-81ec392f.user-xxxx.svc.cluster.local:8080/health`).
+
+### D. App → Redis 7 (Prebuilt Cache)
+1. Deploy **Redis 7** from the Prebuilt Catalog (`port: 6379`).
+2. Copy its internal DNS (`app-<shortId>.user-<userId>.svc.cluster.local:6379`).
+3. Set `REDIS_URL=redis://app-<shortId>.user-<userId>.svc.cluster.local:6379` in your backend app.
+
+### E. App → RabbitMQ (AMQP)
+1. Deploy **RabbitMQ** from the Prebuilt Catalog.
+2. Public HTTPS URL opens the **Management Web UI** (port `15672`).
+3. Your apps connect over **private AMQP port `5672`** using the internal DNS host:
+   ```text
+   amqp://<RABBITMQ_DEFAULT_USER>:<RABBITMQ_DEFAULT_PASS>@app-<shortId>.user-<userId>.svc.cluster.local:5672
+   ```
+
+### F. App → MinIO (S3-Compatible Object Storage)
+1. Deploy **MinIO** from the Prebuilt Catalog.
+2. Public HTTPS URL opens the **Web Console** (port `9001`).
+3. Your apps talk to the **S3 API on port `9000`** internally:
+   ```text
+   S3_ENDPOINT=http://app-<shortId>.user-<userId>.svc.cluster.local:9000
+   ```
+
+---
+
+## 4. Git Push CI/CD
+
+Wrexer includes a hardened **Kaniko v1.23.2** container builder that clones your repo inside an ephemeral pod, builds your `Dockerfile`, pushes an immutable `:sha-<7>` tag (plus `:latest`) to your registry, rolls out your app, saves a rollback revision, and notifies you.
+
+> **Prerequisite:** Free Tiny apps (`p-tiny`) cannot trigger Kaniko builds (`402`). Upgrade to `Small` or higher first.
+
+### Step 1: Save a Container Registry (One-Time)
+1. Open **Settings → Registries**.
+2. Add your registry credentials:
+   - **Docker Hub:** host `docker.io` (or `https://index.docker.io/v1/`), username + Personal Access Token (Read & Write scope).
+   - **GitHub Container Registry (GHCR):** host `ghcr.io`, GitHub username + PAT (`write:packages`, `read:packages`).
+   - **GitLab Container Registry:** host `registry.gitlab.com`, username + Deploy Token / PAT (`write_registry`).
+   - **Custom Registry:** any HTTPS Docker v2 registry host.
+
+### Step 2: Connect GitHub (For Private Repos)
+- **Option 1 (OAuth):** Open **Settings → GitHub** → click **Connect GitHub** to authorize `repo` scope and browse all your public & private repositories directly inside the dropdown.
+- **Option 2 (Personal Access Token):** Save a GitHub PAT (`repo` read access) in **Settings → GitHub**, **or** enter a **per-app Git Token** directly inside the app's **Manage → Git Deploy** tab.
+  - Tokens are injected exclusively via Kubernetes `secretKeyRef` (`GIT_TOKEN` + `GIT_PULL_METHOD=http`) — never passed on CLI arguments or printed in logs.
+
+### Step 3: Link Repo & Push-to-Deploy Webhook
+1. Open **Apps** → click **Manage** on your app → **Git Deploy** tab.
+2. Pick a repository from the dropdown (or paste `https://github.com/owner/repo.git`).
+3. Toggle **Private repository** if it is private.
+4. Enter:
+   - **Branch:** e.g. `main`
+   - **Dockerfile Path:** e.g. `Dockerfile` (or `apps/api/Dockerfile`)
+   - **Target Registry:** select your saved registry
+   - **Target Image:** e.g. `ghcr.io/yourname/my-api` (no tag needed; Wrexer appends `:sha-<7>` & `:latest`)
+5. Click **Save Git Config**.
+6. Copy the generated **Webhook URL** and **Webhook Secret**:
+   - On GitHub: Repo → **Settings → Webhooks → Add webhook**
+   - Payload URL: paste Wrexer Webhook URL
+   - Content type: **`application/json`**
+   - Secret: paste Wrexer Webhook Secret
+   - Events: **Just the `push` event**
+7. Click **Trigger Build** (or `git push origin main`). Watch live auto-polling logs, view build history, or click **Cancel** if a build stalls.
+
+### Minimal Dockerfile Examples
+**Node.js (Express / Fastify):**
+```dockerfile
+FROM node:20-alpine
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+ENV PORT=3000
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+**Python (FastAPI):**
+```dockerfile
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 8000
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+```
+
+---
+
+## 5. Managed PostgreSQL 16 Guide
+
+Every managed PostgreSQL 16 database runs inside a **Kata MicroVM-isolated** pod backed by a persistent NVMe PVC.
+
+### Provisioning
+1. Go to **Databases** → **New Database**.
+2. Name it (e.g. `prod-pg`) and pick **DB Small (5Gi)**, **DB Medium (10Gi)**, or **DB Large (20Gi)**.
+3. Once status is `Running`, you have:
+   - **Internal Host:** `db-<shortId>.user-<userId>.svc.cluster.local:5432`
+   - **Copy URI** button for instant connection string copying.
+
+### Inspecting Tables Visually (No Public Port Needed!)
+Because PostgreSQL is private inside your namespace, you have three clean ways to browse or run SQL:
+1. **Built-in Web DB Shell:** Click **Shell** on the database row and run:
    ```bash
-   export KUBECONFIG=~/Downloads/<cluster-name>-kubeconfig.yaml
+   psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+   \dt
+   SELECT version();
+   ```
+2. **Deploy Adminer (lightweight) or pgAdmin** from the **Prebuilt Catalog**:
+   - Use **System:** `PostgreSQL`, **Server:** `db-<shortId>.user-<userId>.svc.cluster.local`, **Username/Password/Database:** from your **Inspect** drawer or Copy URI.
+   - Delete the public Adminer/pgAdmin app when finished for security!
+3. **One-Click SQL Dump Download:** Click **Backup** on any running database to download a `.sql` dump directly to your laptop.
+
+### Snapshots, Restore, Clone & Resize (**Manage** Modal)
+- **Take Snapshot:** Creates an instant compressed snapshot inside Wrexer (automated daily backups also retain the last 7 snapshots).
+- **Upload `.sql` Restore:** Upload any plain `.sql` dump (up to **10 MiB**; unsafe `psql` meta-commands are blocked automatically for security).
+- **Clone Database:** Spin up a brand-new database (fresh or pre-seeded from any snapshot) for staging or testing migrations safely.
+- **Resize Tier:** Upgrade/change CPU & RAM (`db-small` → `db-medium` → `db-large`) while preserving your NVMe volume intact.
+- **Stop / Start:** Stopping cuts compute billing to ₹0/hr while keeping your NVMe disk intact (`₹0.03/GiB/hr` disk rate continues while the PVC exists).
+
+---
+
+## 6. Managed Kubernetes Clusters
+
+Wrexer offers two Kubernetes tiers under **Kubernetes** (`/clusters`):
+
+| Tier | Architecture | Best For | Key Features |
+|---|---|---|---|
+| **Tier 1: vCluster v1.36** (`runc` or `Kata`) | Virtual control plane in an isolated namespace | Fast dev/staging K8s, Helm charts, CI testing | Boots in ~20s, downloadable `kubeconfig`, Web `kubectl`, resize, optional Kata pod isolation |
+| **Tier 2: Firecracker K3s** (`1` or `2+` nodes) | Dedicated Ubuntu KVM MicroVMs running real K3s | Production K8s learning, full node access, DaemonSets/CNI | Root SSH per node, **Add / Remove Worker Nodes** (hourly price updates dynamically!), `kubeconfig`, Web SSH & node logs |
+
+### Connecting Locally with `kubectl`
+1. Wait until the cluster badge reads **Running**.
+2. Click **Kubeconfig** and save the file as `~/wrexer-k8s.yaml`.
+3. Run locally:
+   ```bash
+   export KUBECONFIG=~/wrexer-k8s.yaml
    kubectl get nodes
    kubectl get pods -A
    ```
-2. **Browser `Cluster Terminal`:** Click **`Cluster Terminal`** to launch an integrated shell preconfigured with `kubectl` and `helm`.
-3. **Logs Inspector (`Logs`):** Switch seamlessly between **Control Plane**, **Worker Node** (Tier 2), and any **running Pod** across your cluster namespaces.
-4. **Tier 2 Node SSH:** In the **Firecracker KVM Nodes** panel, click **`Node .pem Key`**, copy the per-node `ssh` command, or click **`Node SSH`** directly for a browser terminal on either Control Plane or Worker nodes.
-5. **`Delete`:** Removes the cluster, all virtual pods/nodes, ingress endpoints, and LVM node disks cleanly.
+4. No local `kubectl`? Click **Shell** on the cluster row to launch the browser terminal directly.
+
+### Scaling Firecracker K3s Worker Nodes
+- Click **Add Node** to provision an extra Firecracker K3s worker VM automatically joined to your cluster control plane.
+- Click **Remove Node** on any worker node to drain/delete it and **automatically reduce** your hourly billing rate & refund unused reserve.
+
+### Pod Resource Quota Tip (`vCluster`)
+In Tier 1 **vCluster** (`runc` & `Kata`), namespace `ResourceQuota` enforces CPU/memory requests & limits — always specify `resources.requests` and `resources.limits` in your Pod/Deployment YAML (otherwise Kubernetes rejects creation with `must specify limits/requests`). Tier 2 **Firecracker K3s** gives you full dedicated VM nodes with no shared host namespace quota.
 
 ---
 
-## 7. Custom Domains & Free `*.wrexer.com` Subdomains
+## 7. Linux MicroVMs
 
-Manage all public routing from **Domains & Aliases** (`/domains`).
+Full **Ubuntu 24.04 LTS** or **22.04 LTS** Firecracker KVM instances running an independent Linux 6.18 kernel with passwordless `sudo` and persistent LVM thin-pool storage.
 
-### Attach a Custom Domain (BYOD)
-1. Enter your domain (`app.yourdomain.com` or apex domain) and click **Add Custom Domain**.
-2. Copy the DNS instructions displayed (`CNAME` pointing to Wrexer's ingress target, or `A` record as shown) and save them at your DNS registrar (Cloudflare, Namecheap, Route53, etc.).
-3. Click **Verify DNS**. Once verified, Wrexer issues an automatic TLS HTTPS certificate.
-4. Select any target **App** or **EC2 MicroVM** from the dropdown and click **Attach**. You can **Release** a domain and re-attach it to a different workload anytime without re-verifying DNS.
+### Launching a MicroVM
+1. Open **Linux MicroVMs** → **Launch MicroVM**.
+2. Enter a lowercase name (2–24 chars, hyphens ok).
+3. Choose **Ubuntu 24.04 LTS**, **Ubuntu 22.04 LTS**, or boot directly from a saved **Snapshot**.
+4. Pick **Persistent Root Disk size** (`5`, `10`, `20`, or `40 GiB` — billed at `₹0.03/GiB/hr`, retained when stopped).
+5. Choose compute tier: **Micro** (`1 vCPU / 1Gi`), **Small** (`2 vCPU / 2Gi`), or **Medium** (`2 vCPU / 4Gi`).
+6. *(Optional)* Expand **Advanced options**:
+   - **Ingress Target Port** (default `80`; change anytime later on the VM card).
+   - **Insert saved SSH key** from **Settings → SSH Keys** or paste an `ssh-ed25519` public key.
+7. Click **Launch MicroVM**. Firecracker boots in ~2 seconds; cloud-init configures SSH in ~20 seconds (`Cloud-Init Booting` → `SSH Ready`).
 
-### Attach a Free `*.wrexer.com` Alias
-1. In the **Free Subdomain Aliases** section, type a custom slug (e.g., `my-api` → `https://my-api.wrexer.com`).
-2. Select any target **App** or **EC2 MicroVM** and click **Attach Alias**.
-3. Aliases are completely free; release an alias anytime to free the slug or point a new alias elsewhere. *(Each workload supports its default URL plus up to one custom domain or free alias.)*
+### Connecting via SSH
+**Option 1 — Browser Web SSH:** Click **Shell** on the VM card (works immediately once `SSH Ready`).
 
----
+**Option 2 — Local Terminal (macOS / Linux / Windows PowerShell):**
+1. Click **SSH Key** → **Download `.pem`** (or use your own saved ed25519 key if you inserted it on launch).
+2. Copy the **Public SSH** command displayed on the VM card:
+   ```bash
+   chmod 400 myvm-12345678.pem
+   ssh -i myvm-12345678.pem -p <sshNodePort> ubuntu@<vmSshHost>
+   ```
+3. You have full `sudo` privileges (`sudo apt update`, install Docker, Nginx, PM2, systemd services, etc.).
 
-## 8. Billing, Wallet Top-Ups & Pricing
+### Exposing a Web App Running Inside Your MicroVM
+1. Start your web server inside the VM bound to **`0.0.0.0:<port>`** (e.g. `3000`, `8080`, or `80`).
+2. On the VM card, set **Port** to `<port>` and click **Apply**.
+3. Open `https://vm-<name>-<id>.wrexer.com` (or attach a free alias / custom domain!). Traefik automatically terminates HTTPS and forwards traffic to your VM port.
 
-Wrexer uses **transparent pay-per-hour prepaid billing** with no monthly seat fees or hidden bandwidth/Load Balancer surcharges.
+### Using Movable Persistent Data Volumes (`/mnt/data`)
+1. Under **Persistent Data Volumes**, click **New Disk** (`1–40 GiB`).
+2. **Stop** the target MicroVM (disks must be attached/detached safely while stopped).
+3. Select the VM and click **Attach**.
+4. **Start** the MicroVM — Wrexer automatically mounts the volume at **`/mnt/data`** (subsequent disks mount at `/mnt/data2`, `/mnt/data3`, etc.).
+5. Verify inside SSH:
+   ```bash
+   df -h /mnt/data
+   ls -la /mnt/data
+   ```
+6. Before detaching or moving the disk to a new VM, flush writes (`sync`), run `sudo umount /mnt/data`, stop the VM, then click **Detach**.
 
-### How Wallet & Stop/Start Billing Work
-- **Prepaid Balance:** Launching a paid workload places a **1-hour reserve hold** from your wallet balance.
-- **Accurate Per-Minute / Hourly Settlement:** When you **Stop** or **Delete** a workload before the hour ends, any unused portion of the reserve is automatically refunded to your wallet ledger.
-- **Stopping Saves Compute Cost:**
-  - **Apps:** Stopping sets billing to `₹0/hr`.
-  - **Databases & EC2 MicroVMs:** Stopping sets compute to `₹0/hr`; only persistent NVMe/LVM storage continues at `₹0.03/GiB/hr`.
-- **Adding Credits:** Go to **Billing & Usage** (`/billing`), select a quick preset (`50`, `100`, `200`, `500`) or custom amount, and pay via:
-  - **Cashfree** (`₹ INR`): UPI, Debit/Credit Cards, NetBanking
-  - **PayPal** (`$ USD`): Global cards & PayPal balance
+### Instant CoW Snapshots (Custom Images)
+1. Click **Snapshot** on any MicroVM card.
+2. Give it a name (e.g. `ubuntu-docker-ready`).
+3. To clone or restore later, click **Launch VM** right beside the snapshot — a fresh MicroVM boots with all installed packages, configs, and files intact.
 
-### Current Rate Card (`1 USD = ₹85`)
-
-| Service | Plan | Specs | Hourly Rate (INR) | Est. Monthly (~730h) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Apps (`runc`)** | Tiny | `100m` CPU · `128Mi` RAM | **Free** | **Free** *(1/account)* |
-| | Small | `250m` CPU · `256Mi` RAM | `₹0.28/hr` | `₹204/mo` (`$2.40`) |
-| | Basic | `500m` CPU · `512Mi` RAM | `₹0.52/hr` | `₹380/mo` (`$4.47`) |
-| | Medium | `1 vCPU` · `1Gi` RAM | `₹0.98/hr` | `₹715/mo` (`$8.41`) |
-| | Large | `2 vCPU` · `2Gi` RAM | `₹1.85/hr` | `₹1,351/mo` (`$15.89`) |
-| | XLarge | `4 vCPU` · `4Gi` RAM | `₹3.40/hr` | `₹2,482/mo` (`$29.20`) |
-| **Kata Apps** | Kata Small | `250m` CPU · `256Mi` RAM | `₹0.45/hr` | `₹329/mo` (`$3.87`) |
-| | Kata Medium | `1 vCPU` · `1Gi` RAM | `₹1.35/hr` | `₹986/mo` (`$11.60`) |
-| | Kata Large | `2 vCPU` · `2Gi` RAM | `₹2.60/hr` | `₹1,898/mo` (`$22.33`) |
-| **Databases** | DB Small | `500m` · `1Gi` · `5Gi` NVMe | `₹0.80/hr` *(incl. NVMe)* | `₹584/mo` (`$6.87`) |
-| | DB Medium | `1 vCPU` · `2Gi` · `10Gi` NVMe | `₹1.45/hr` *(incl. NVMe)* | `₹1,059/mo` (`$12.46`) |
-| | DB Large | `2 vCPU` · `4Gi` · `20Gi` NVMe | `₹2.70/hr` *(incl. NVMe)* | `₹1,971/mo` (`$23.19`) |
-| **EC2 MicroVMs** | EC2 Micro | `1 vCPU` · `1Gi` · `5Gi` LVM | `₹1.25/hr` *(incl. 5Gi root)* | `₹913/mo` (`$10.74`) |
-| | EC2 Small | `2 vCPU` · `2Gi` · `5Gi` LVM | `₹2.20/hr` *(incl. 5Gi root)* | `₹1,606/mo` (`$18.89`) |
-| | EC2 Medium | `2 vCPU` · `4Gi` · `5Gi` LVM | `₹3.80/hr` *(incl. 5Gi root)* | `₹2,774/mo` (`$32.64`) |
-| **Kubernetes** | Cluster Starter (`vCluster`) | `2 vCPU` · `2Gi` · `10Gi` PVC | `₹1.25/hr` | `₹913/mo` (`$10.74`) |
-| | Cluster Pro (`vCluster`) | `4 vCPU` · `4Gi` · `25Gi` PVC | `₹2.30/hr` | `₹1,679/mo` (`$19.75`) |
-| | Kata Cluster Starter | `2 vCPU` · `2Gi` · `10Gi` PVC | `₹1.80/hr` | `₹1,314/mo` (`$15.46`) |
-| | Kata Cluster Pro | `4 vCPU` · `4Gi` · `25Gi` PVC | `₹3.20/hr` | `₹2,336/mo` (`$27.48`) |
-| | Firecracker K8s Starter | `2 vCPU` · `2Gi` · `5Gi` LVM (1 Node) | `₹2.60/hr` | `₹1,898/mo` (`$22.33`) |
-| | Firecracker K8s Multi-Node | `3 vCPU` · `3Gi` · `10Gi` LVM (2 Nodes) | `₹3.90/hr` | `₹2,847/mo` (`$33.49`) |
-| **Extra Storage** | Block Volumes & Snapshots | Persistent LVM NVMe (`1Gi–40Gi`) | `₹0.03/GiB/hr` | `~₹22/GiB/mo` (`$0.26`) |
+### Power Controls
+- **Stop:** Cuts compute billing to ₹0/hr while retaining the LVM root disk (`₹0.03/GiB/hr`).
+- **Start:** Reboots cleanly with all data intact.
+- **Reboot:** Sends `sync && sudo reboot` over SSH (~15s reconnect).
 
 ---
 
-## 9. Profile Settings, Private Docker Hub & Support
+## 8. Domains, Free Aliases & Custom Domain HTTPS
 
-- **Private Docker Hub Images:** Go to **Profile & Settings** (`/settings`), enter your **Docker Hub Username** and **Personal Access Token (PAT)** (`read-only` scope recommended), and save. Wrexer automatically injects pull secrets into your tenant namespace whenever you deploy private images.
-- **Support Tickets:** Open **Support** (`/dashboard/support`) inside the console to submit issues with resource IDs and track replies, or use the public contact form at [wrexer.com/contact](https://wrexer.com/contact).
-- **Direct Founder Contact:** `founder@wrexer.com`
+Every App and MicroVM supports **up to 2 URLs**:
+- Default `*.wrexer.com` URL (always included, free) **+** either **1 Free `*.wrexer.com` Alias** OR **1 Custom Domain**.
+
+### Attaching a Free `*.wrexer.com` Alias
+1. Go to **Domains & Aliases** (`/domains`).
+2. Scroll to **Free `*.wrexer.com` Aliases**.
+3. Choose an App or MicroVM, enter your slug (e.g. `my-brand`), and click **Attach Free Slug**.
+4. Release anytime to free the slug or swap it to another workload.
+
+### Connecting Your Own Custom Domain (Automatic Let's Encrypt HTTPS)
+1. Go to **Domains & Aliases** → enter `app.yourdomain.com` → **Add Custom Domain**.
+2. Add the two DNS records shown on the card at your registrar (GoDaddy, Namecheap, Cloudflare, Route53, etc.):
+   - **`A` Record:** Host `app.yourdomain.com` → IP shown on card (`139.99.105.112`).
+   - **`TXT` Record:** Host `_wrexer-verify.app.yourdomain.com` → verification token shown on card.
+   - *Cloudflare tip:* Start with **DNS Only (grey cloud)** so DNS verification and Let's Encrypt HTTP-01 certificate issuance succeed immediately.
+3. Click **Verify DNS** (DNS changes usually propagate in 1–5 minutes).
+4. Once `Verified`, choose your App or MicroVM from the dropdown to route traffic.
+5. **cert-manager** automatically provisions a trusted **Let's Encrypt TLS certificate** within ~30–90 seconds.
 
 ---
 
-<p align="center">
-  Built and maintained by <strong>Amarnath Gangurde</strong> · Chhatrapati Sambhajinagar, Maharashtra, India<br/>
-  <a href="https://wrexer.com">wrexer.com</a> · <a href="https://www.linkedin.com/company/wrexer">LinkedIn</a> · <a href="https://github.com/wrexer">GitHub</a> · <a href="https://twitter.com/FounderWrexer">X / Twitter</a>
-</p>
+## 9. Billing, Wallet Reserve Holds, Custom Top-Ups & Invoices
+
+### How Prepaid Hourly Billing Works (No Surprise Bills)
+1. **Top up credits:** Go to **Billing & Usage** (`/billing`). Choose presets (**₹50, ₹100, ₹200, ₹500**) or click **Custom Amount** to enter any whole INR value from **₹1,000 to ₹2,000**.
+2. **Checkout:**
+   - **Cashfree (INR):** UPI, Debit/Credit Cards, NetBanking (instant credit).
+   - **PayPal (USD):** Global cards/PayPal balance *(temporarily paused while live account activation completes — use Cashfree in the meantime)*.
+3. **1-Hour Reserve Hold:** When you launch/start a resource, Wrexer temporarily moves 1 hour of its cost from **Available** → **Reserved** (`Start Reserve Hold`).
+4. **10-Second Settlement Ticks:** As workloads run, usage burns continuously in integer paise.
+5. **Stop / Delete Refund:** When you stop or delete a resource, Wrexer posts a **Usage Receipt (`pod_burn_receipt`)** for the exact seconds it ran and **immediately refunds any unused reserve** back to your Available balance!
+6. **Zero-Balance Protection:** If your wallet hits ₹0, running workloads pause automatically with a **3-day grace period** on persistent disks before deletion — topping up resumes grace-period databases automatically.
+
+### Reading the Split Ledger
+- **Top-ups & Usage Receipts (left scrollable box):** Clean record of verified wallet top-ups, settled runtime receipts, and aliases — click **Receipt** on any row to print or save a PDF invoice.
+- **Reserves & Refunds (right scrollable box):** Audit log of temporary 1-hour reserve holds and automatic unused refunds when resources stop.
+- **Wallet Runway & Monthly Forecast:** Shows projected monthly cost (`×730 hrs`), estimated days/hours until wallet exhaustion, and a collapsible per-resource breakdown.
+- **Export CSV:** Download up to 1,000 transactions (`wrexer_transactions_YYYY-MM-DD.csv`).
+
+### Adding Company Name & GSTIN to Invoices
+Go to **Settings → Billing & GSTIN**, fill in your legal name, company name, billing address, and **GSTIN**, then click Save. Every receipt modal you open afterward prints those exact details via **Print / PDF**.
+
+---
+
+## 10. Account Settings, API Keys, SSH Keys & Security
+
+Open **Settings** (`/settings`, 8 tabs):
+1. **Profile:** Email, linked OAuth providers (Google / GitHub), namespace ID, and synced INR/USD display currency.
+2. **API Keys:** Create multiple **named API keys** with independent revocation and `last_used_at` tracking. Use them in automation/CI:
+   ```bash
+   curl -H "Authorization: Bearer <your-api-key>" https://wrexer.com/api/apps
+   ```
+3. **Registries:** Save multiple private Docker registry logins (`docker.io`, `ghcr.io`, `registry.gitlab.com`, custom).
+4. **GitHub:** Link GitHub via OAuth (`repo` scope) or save a Personal Access Token for private Kaniko builds and repo listing.
+5. **SSH Keys:** Save your local `ed25519` public keys once (fingerprint verified) and insert them with 1 click when launching Linux MicroVMs.
+6. **Billing & GSTIN:** Legal name, company, address, and GSTIN for receipts.
+7. **Alerts:** Configure low-balance warning threshold and email event toggles.
+8. **Security:**
+   - **Log out all devices:** Increments `token_version` server-side to immediately invalidate every active JWT cookie across browsers.
+   - **Delete account:** Permanently deletes account & resources (requires typing `DELETE`).
+
+---
+
+## 11. Complete Prebuilt Catalog Reference
+
+| Stack | Category | Default Port | Plan | Key Notes / Required Env |
+|---|---|---:|---|---|
+| **PostgreSQL 16** | Databases & Cache | `5432` | `db-small` | Private Kata NVMe DB, zero public port, backups & clone |
+| **Redis 7** | Databases & Cache | `6379` | `p-small` | Private mesh cache; ephemeral memory |
+| **Adminer** | Databases & Cache | `8080` | `p-small` | Lightweight web UI for Postgres; delete when done |
+| **pgAdmin** | Databases & Cache | `80` | `p-small` | Requires `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` |
+| **RabbitMQ** | Databases & Cache | `15672` | `p-small` | Public URL = Mgmt UI (`:15672`); AMQP is `:5672` internal. Requires `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` |
+| **PocketBase** | Databases & Cache | `8090` | `p-tiny` | Free Tier Ready; open `/_/` to create admin |
+| **Meilisearch** | Databases & Cache | `7700` | `p-small` | Requires `MEILI_MASTER_KEY` (16+ bytes) |
+| **n8n Automation** | Automation & AI | `5678` | `p-medium` | `N8N_PROXY_HOPS=1` preconfigured for Traefik TLS |
+| **NocoDB** | Automation & AI | `8080` | `p-medium` | Set `NC_DB` to Wrexer Postgres URI for persistent tables |
+| **Nginx** | Web & CMS | `80` | `p-tiny` | Free Tier Ready |
+| **Caddy** | Web & CMS | `80` | `p-tiny` | Free Tier Ready |
+| **Ghost CMS** | Web & CMS | `2368` | `p-medium` | Runs in dev mode; ephemeral disk |
+| **WordPress** | Web & CMS | `80` | `p-medium` | Requires external MySQL/MariaDB env vars |
+| **MinIO Object Store** | Storage & DevTools | `9001` | `p-medium` | Console `:9001`, S3 API `:9000` internal. Requires `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` |
+| **HTTP Echo / Whoami** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; debug headers & routing |
+| **IT-Tools** | Storage & DevTools | `80` | `p-small` | Developer utilities suite |
+| **Grafana** | Storage & DevTools | `3000` | `p-small` | Pinned `11.3.1`, sign-ups off. Requires `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD` |
+| **Uptime Kuma** | Storage & DevTools | `3001` | `p-small` | HTTP/TCP/ping monitor dashboard |
+| **Vaultwarden** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; set `SIGNUPS_ALLOWED=false` after setup |
+
+---
+
+## 12. Pricing Table
+
+All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates = `×730 hrs`.
+
+| Category | Plan | CPU | RAM | Storage / Isolation | Hourly | Est. Monthly |
+|---|---|---:|---:|---|---:|---:|
+| **Apps (runc)** | Tiny | 100m | 128Mi | Ephemeral (1/acct) | **Free** | ₹0 |
+| | Small | 250m | 256Mi | Ephemeral | ₹0.25/hr | ~₹183/mo |
+| | Basic | 500m | 512Mi | Ephemeral | ₹0.45/hr | ~₹329/mo |
+| | Medium | 1 vCPU | 1Gi | Ephemeral | ₹0.70/hr | ~₹511/mo |
+| | Large | 2 vCPU | 2Gi | Ephemeral | ₹1.30/hr | ~₹949/mo |
+| | XLarge | 4 vCPU | 4Gi | Ephemeral | ₹2.40/hr | ~₹1,752/mo |
+| **Kata Pods** | Kata Small | 250m | 256Mi | Dedicated VM kernel | ₹0.35/hr | ~₹256/mo |
+| | Kata Medium | 1 vCPU | 1Gi | Dedicated VM kernel | ₹0.85/hr | ~₹621/mo |
+| | Kata Large | 2 vCPU | 2Gi | Dedicated VM kernel | ₹1.60/hr | ~₹1,168/mo |
+| **PostgreSQL 16** | DB Small | 500m | 1Gi | 5Gi NVMe · Kata (incl.) | ₹0.85/hr | ~₹621/mo |
+| | DB Medium | 1 vCPU | 2Gi | 10Gi NVMe · Kata (incl.) | ₹1.60/hr | ~₹1,168/mo |
+| | DB Large | 2 vCPU | 4Gi | 20Gi NVMe · Kata (incl.) | ₹3.00/hr | ~₹2,190/mo |
+| **Linux MicroVMs** | Micro | 1 vCPU | 1Gi | 5Gi+ LVM Root (incl.) | ₹1.10/hr | ~₹803/mo |
+| | Small | 2 vCPU | 2Gi | 5Gi+ LVM Root (incl.) | ₹1.90/hr | ~₹1,387/mo |
+| | Medium | 2 vCPU | 4Gi | 5Gi+ LVM Root (incl.) | ₹3.35/hr | ~₹2,446/mo |
+| **Managed K8s** | vCluster Starter | 2 vCPU | 2Gi | 10Gi PVC · runc | ₹1.90/hr | ~₹1,387/mo |
+| | vCluster Pro | 4 vCPU | 4Gi | 25Gi PVC · runc | ₹3.40/hr | ~₹2,482/mo |
+| | Kata Cluster Starter | 2 vCPU | 2Gi | 10Gi PVC · Kata | ₹2.40/hr | ~₹1,752/mo |
+| | Kata Cluster Pro | 4 vCPU | 4Gi | 25Gi PVC · Kata | ₹4.20/hr | ~₹3,066/mo |
+| | Firecracker K8s Starter | 2 vCPU | 2Gi | 5Gi LVM · 1 Node | ₹2.90/hr | ~₹2,117/mo |
+| | Firecracker K8s Multi-Node | 3 vCPU | 3Gi | 10Gi LVM · 2 Nodes | ₹4.60/hr | ~₹3,358/mo |
+
+*Extra NVMe volumes, LVM disks, CoW snapshots & stopped persistent storage bill at **₹0.03/GiB/hr (~₹22/GiB/mo)**.*
+
+---
+
+## 13. Troubleshooting FAQ
+
+### App shows `502 Bad Gateway` or `503 Service Unavailable`
+1. Confirm your container listens on **`0.0.0.0`**, not `127.0.0.1` / `localhost`.
+2. Confirm the **Container Port** in Wrexer matches the port your app actually binds to.
+3. Open **Inspect → Logs** and **Manage → Events** to check if the app crashed or is still starting.
+
+### App stuck in `CrashLoopBackOff` / `Error`
+1. Check **Manage → Events** for `OOMKilled` (upgrade RAM tier), missing env vars, or wrong startup `command`/`args`.
+2. If you see `ImagePullBackOff`, verify the image tag exists and, for private images, save valid credentials in **Settings → Registries**.
+
+### Cannot connect to PostgreSQL from outside Wrexer
+By design, managed PostgreSQL 16 instances have **no public IP or port** — they are isolated inside your private Kubernetes namespace. Connect from your Wrexer App via **Link DB** or internal DNS, use **Web DB Shell**, or temporarily deploy **Adminer / pgAdmin**.
+
+### App says `Connection Refused` to PostgreSQL
+- Use the exact internal hostname (`db-<shortId>.user-<userId>.svc.cluster.local:5432`), NOT `localhost`.
+- Verify the database status is **`Running`**.
+- Append `?sslmode=disable` if your ORM tries TLS against the private mesh endpoint.
+
+### Git Deploy build fails or returns `401` / `402` / `409`
+- **`402`:** Free Tiny apps cannot run Kaniko builds — upgrade plan to `Small+`.
+- **`409`:** Another build is already running for that app — wait for it or click **Cancel**.
+- **Private repo clone fails:** Re-check **Private repository** toggle and verify your GitHub OAuth connection or PAT (`repo` scope) in **Settings → GitHub**.
+- **Registry push denied:** Re-save your registry PAT (`write:packages` for GHCR, Read & Write for Docker Hub) in **Settings → Registries**.
+- **Webhook not triggering:** Confirm GitHub Content type is `application/json`, event is `push`, and the HMAC secret matches exactly.
+
+### Linux MicroVM SSH says `Connection refused` or `Permission denied`
+- Wait ~20 seconds until the badge switches from `Cloud-Init Booting` to **`SSH Ready`**.
+- Confirm permissions on your downloaded key: `chmod 400 <file>.pem`.
+- Confirm username is **`ubuntu`** and port is the **SSH NodePort** (`-p 31xxx`), not `22`.
+
+### Custom Domain stuck on `Pending DNS` or HTTP instead of HTTPS
+- Verify both `A` and `TXT` records exist publicly (try `dig` or dnschecker.org).
+- On Cloudflare, switch proxy status to **DNS Only (grey cloud)** before clicking **Verify DNS**.
+- After verification and assignment, cert-manager issues Let's Encrypt TLS within ~30–90 seconds.
+
+### `Insufficient wallet balance` even though I have credits
+Launch checks require **1 hour of combined compute + storage reserve** in your **Available** balance (not already locked in **Reserved**). Stop unused resources or top up in **Billing & Usage**.
+
+### Why am I still billed a tiny amount when my DB or MicroVM is Stopped?
+Compute billing drops to **₹0/hr** when stopped. Only **persistent NVMe/LVM disk storage** (and any saved standalone volumes/snapshots) continues at `₹0.03/GiB/hr` so your data stays intact. Delete the resource if you want ₹0 total billing.
+
+### Still stuck?
+Open a ticket at **Support** (`/support`) and include your App/DB/VM name, ID, and relevant error snippet from **Events** or **Logs** — or email `founder@wrexer.com`.
+
+---
+
+## 14. Architecture & Repository Layout
+
+```text
+wrexer/
+├── control-plane-backend/    # Express + PG + Redis + Socket.IO + K8s/Flintlock/Kaniko/Billing (v0.5.1)
+├── control-plane-frontend/   # React 19 + Vite + Tailwind v4 user console & SEO landing pages (v0.5.2)
+├── control-plane-admin/      # Next.js 16 operator console (monitoring, nodes, builds, audit, finance) (v0.3.3)
+└── control-plane-k8s/        # Helm chart (ArgoCD GitOps) + VictoriaMetrics/Grafana observability stack
+```
+
+- **Cluster Mesh:** Multi-node K3s over WireGuard (`10.99.0.0/24`); Primary is tainted infra-only (`wrexer.com/role=infra:NoSchedule`); tenant workloads schedule strictly on KVM worker nodes (`wrexer.com/role=worker`).
+- **Observability:** VictoriaMetrics scrapes `/api/metrics` every 30s (`wrexer-obs`); Grafana at `/grafana/`, ArgoCD at `/argocd/`.
+
+© 2026 **Wrexer Cloud** ([wrexer.com](https://wrexer.com)) · House No. 895, Sudhakar Nagar, Satara Parisar, Chhatrapati Sambhajinagar, Maharashtra, India.
