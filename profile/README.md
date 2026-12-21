@@ -1,6 +1,6 @@
 # Wrexer Cloud — Complete User Guide & Platform Handbook
 
-> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (with public & private GitHub CI/CD)**, **hardware-isolated Kata MicroVM pods**, **private NVMe PostgreSQL 16 databases**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — all from a single prepaid INR/USD wallet with **minute-level billing** and **₹0/hr compute when paused**.
+> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (deploy straight from Git, GitHub Actions Deploy Webhooks, or custom images)**, **hardware-isolated Kata MicroVM pods**, **private NVMe Managed Databases & S3 (PostgreSQL 16, MySQL 8.4, SQLite/libSQL, MinIO S3)**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — all from a single prepaid INR/USD wallet with **minute-level billing** and **₹0/hr compute when paused**.
 
 **Support:** `founder@wrexer.com` · In-console tickets at `/support` · Status endpoint: `/api/status`
 
@@ -11,8 +11,8 @@
 1. [Quick Start & Concepts](#1-quick-start--concepts)
 2. [Apps & Prebuilt Templates Guide](#2-apps--prebuilt-templates-guide)
 3. [Connecting Services Together (App ↔ DB ↔ Redis ↔ App)](#3-connecting-services-together)
-4. [Git Push CI/CD (Public & Private Repos + Multi-Registry)](#4-git-push-cicd)
-5. [Managed PostgreSQL 16 Guide](#5-managed-postgresql-16-guide)
+4. [Git Push CI/CD & GitHub Actions Webhooks](#4-git-push-cicd--github-actions-webhooks)
+5. [Managed Databases & S3 Guide (PostgreSQL, MySQL, SQLite, MinIO)](#5-managed-databases--s3-guide)
 6. [Managed Kubernetes Clusters (vCluster & Firecracker K3s)](#6-managed-kubernetes-clusters)
 7. [Linux MicroVMs (Firecracker KVM, SSH, LVM Disks & Snapshots)](#7-linux-microvms)
 8. [Domains, Free Aliases & Custom Domain HTTPS](#8-domains-free-aliases--custom-domain-https)
@@ -38,7 +38,7 @@
 - **Sidebar (`Project`):**
   - `Overview` (`/dashboard`) — Unified view of every app, database, cluster, MicroVM, and active burn/hr.
   - `Apps` (`/apps`) — Prebuilt 19-stack catalog, custom Docker apps, Git CI, scaling, and shells.
-  - `Databases` (`/databases`) — Private Kata-isolated PostgreSQL 16 instances.
+  - `Databases` (`/databases`) — Private Kata-isolated PostgreSQL 16, MySQL 8.4, SQLite (libSQL), and MinIO S3 instances.
   - `Kubernetes` (`/clusters`) — vCluster (`runc`/`Kata`) and Firecracker K3s multi-node clusters.
   - `Linux MicroVMs` (`/vms`) — Persistent Ubuntu 24.04/22.04 Firecracker KVM machines, `/mnt/data` volumes, and snapshots.
 - **Global Search (`⌘K` / `Ctrl+K`):** Jump instantly to any page, app, database, MicroVM, cluster, or verified domain.
@@ -50,7 +50,7 @@
 Every account runs inside its own isolated private namespace:
 - **Internal DNS** lets any App talk directly to another App or PostgreSQL database **over the private cluster network** with zero internet exposure.
 - **Public HTTPS Ingress** routes traffic through Traefik to your App's `container_port` (or your MicroVM's `http_port`) automatically.
-- **PostgreSQL 16** never exposes port `5432` to the public internet — only your apps inside your namespace can connect.
+- **Managed Databases (Postgres, MySQL, SQLite, MinIO S3)** never expose database ports (`5432`, `3306`, `8080`, `9000`) to the public internet — only your apps inside your namespace can connect.
 
 ---
 
@@ -74,6 +74,15 @@ Every account runs inside its own isolated private namespace:
    - **Plan & Runtime:** Choose standard `runc` (cheapest, fastest) or **Kata MicroVM** (dedicated VM kernel per pod for untrusted or security-sensitive workloads).
    - **Replicas:** Start with `1` (scale up or enable HPA anytime).
 
+### Option C: Deploy Directly from Git (Zero Dummy Container)
+1. Open **Apps** → **Deploy App** → **Deploy from Git**.
+2. Choose your CI mode:
+   - **GitHub Actions Deploy Webhook (Recommended):** Works even on the **Free Tiny** tier with zero server build load and no build queue.
+   - **Build on Wrexer (Kaniko):** Wrexer builds your `Dockerfile` inside your namespace (paid plans `Small+`, queued fairly per user & cluster).
+3. Enter your app name, port, optional free `*.wrexer.com` alias, and compute tier.
+4. Click create — the app starts in **`awaiting_deploy`** / **`building`** at **₹0/hr** (compute billing only starts once your first image deploys!).
+   - In GitHub Actions mode, copy the one-time **`WREXER_WEBHOOK_SECRET`** and ready-to-paste **`.github/workflows/deploy.yml`**.
+
 ### Reading Your App Row
 Every App row displays 3 crisp lines:
 1. **Name & Badges:** Click the name to open the slide-over **Inspect** drawer; check `Running`/`Stopped`, `Kata`, and `HPA` pills.
@@ -87,7 +96,7 @@ Every App row displays 3 crisp lines:
 - **Inspect Drawer:** Live container logs (filterable, auto-refreshing), env var editor, command/port editor, free alias manager, and settings.
 - **Manage Modal:**
   1. **Scale & HPA:** Resize CPU/RAM plan or configure **Horizontal Pod Autoscaling** (min/max replicas + CPU utilization target %).
-  2. **Git Deploy:** Connect public/private GitHub repos (details in [Section 4](#4-git-push-cicd)).
+  2. **Git Deploy:** Switch between **GitHub Actions (Recommended)** and **Build on Wrexer (Kaniko)**, copy/rotate webhook secrets, copy `.github/workflows/deploy.yml`, trigger builds, or inspect/cancel queued & active builds (details in [Section 4](#4-git-push-cicd--github-actions-webhooks)).
   3. **Revisions:** View past image/plan/replica deployments and trigger a **1-click rollback**.
   4. **Link DB:** Select any of your managed PostgreSQL databases to automatically inject `DATABASE_URL` into the app and redeploy.
   5. **Events:** Live Kubernetes pod phase, restart counter, crash reason (`OOMKilled`, `CrashLoopBackOff`, `ImagePullBackOff`), and warning events.
@@ -153,23 +162,36 @@ Because every resource inside your account shares your private namespace, connec
    amqp://<RABBITMQ_DEFAULT_USER>:<RABBITMQ_DEFAULT_PASS>@app-<shortId>.user-<userId>.svc.cluster.local:5672
    ```
 
-### F. App → MinIO (S3-Compatible Object Storage)
-1. Deploy **MinIO** from the Prebuilt Catalog.
-2. Public HTTPS URL opens the **Web Console** (port `9001`).
-3. Your apps talk to the **S3 API on port `9000`** internally:
-   ```text
-   S3_ENDPOINT=http://app-<shortId>.user-<userId>.svc.cluster.local:9000
-   ```
+### F. App → Managed MinIO S3 / SQLite / MySQL
+- **MySQL 8.4:** Connect on port `3306` (`mysql://user:pass@db-<shortId>.user-<userId>.svc.cluster.local:3306/<db>`).
+- **SQLite (libSQL):** Connect via HTTP/libSQL on port `8080` (`http://db-<shortId>.user-<userId>.svc.cluster.local:8080`).
+- **Managed MinIO S3 (in Databases):** Your apps talk to the **S3 API on port `9000`** internally over NVMe-backed persistent storage:
+  ```text
+  S3_ENDPOINT=http://db-<shortId>.user-<userId>.svc.cluster.local:9000
+  ```
+  *(Click **Copy Endpoint** on the MinIO S3 row in **Databases** for the exact host and credentials.)*
 
 ---
 
-## 4. Git Push CI/CD
+## 4. Git Push CI/CD & GitHub Actions Webhooks
 
-Wrexer includes a managed container builder that clones your repository inside an ephemeral build pod, builds your `Dockerfile`, pushes an immutable `:sha-<7>` tag (plus `:latest`) to your registry, rolls out your app, saves a rollback revision, and notifies you.
+Wrexer supports **two** CI/CD workflows—you can create an app straight from Git (`Deploy App → Deploy from Git`) or attach CI/CD to any existing app (`Manage → Git Deploy`):
 
-> **Prerequisite:** Free Tiny apps (`p-tiny`) cannot trigger Git builds (`402`). Upgrade to `Small` or higher first.
+### Mode A: GitHub Actions Deploy Webhook (Recommended · Zero Build Load)
+GitHub's free runners build and push your Docker image (to GHCR or Docker Hub), then send an HMAC-signed `POST` to Wrexer's deploy webhook. Wrexer simply pulls the new image and rolls it out — **₹0/hr while waiting**, **Free Tiny tier supported**, and **zero queue wait**.
 
-### Step 1: Save a Container Registry (One-Time)
+1. Create an app via **Apps → Deploy App → Deploy from Git → GitHub Actions Deploy Webhook** (or open **Manage → Git Deploy → GitHub Actions** on an existing app and click **Generate Secret**).
+2. Add the shown secret to your GitHub repo (**Settings → Secrets and variables → Actions**) as `WREXER_WEBHOOK_SECRET`.
+   *(If pushing private images, also add your registry pull credentials once in **Settings → Registries** on Wrexer.)*
+3. Commit the ready-to-copy `.github/workflows/deploy.yml` file to your repository.
+4. Every `git push` builds on GitHub, signs the payload with `X-Wrexer-Signature`, and rolls out automatically on Wrexer!
+
+### Mode B: Build on Wrexer (Managed Kaniko)
+Wrexer clones your repository inside a build pod, builds your `Dockerfile`, pushes an immutable `:sha-<7>` tag (plus `:latest`) to your registry, rolls out your app, saves a rollback revision, and notifies you.
+
+> **Limits & Prerequisites:** Free Tiny apps (`p-tiny`) cannot run Kaniko builds (`402` — use Mode A instead). To keep shared worker nodes fast for everyone, Kaniko builds are capped at **1 active build per account** (**2 cluster-wide**) with a **FIFO queue (up to 3 queued builds per account)**.
+
+#### Step 1: Save a Container Registry (One-Time)
 1. Open **Settings → Registries**.
 2. Add your registry credentials:
    - **Docker Hub:** host `docker.io` (or `https://index.docker.io/v1/`), username + Personal Access Token (Read & Write scope).
@@ -225,16 +247,19 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 ---
 
-## 5. Managed PostgreSQL 16 Guide
+## 5. Managed Databases & S3 Guide
 
-Every managed PostgreSQL 16 database runs inside a **Kata MicroVM-isolated** pod backed by a persistent NVMe PVC.
+Every managed database and object store runs inside a **Kata MicroVM-isolated** pod backed by a persistent NVMe PVC.
 
 ### Provisioning
 1. Go to **Databases** → **New Database**.
-2. Name it (e.g. `prod-pg`) and pick **DB Small (5Gi)**, **DB Medium (10Gi)**, or **DB Large (20Gi)**.
-3. Once status is `Running`, you have:
-   - **Internal Host:** `db-<shortId>.user-<userId>.svc.cluster.local:5432`
-   - **Copy URI** button for instant connection string copying.
+2. Pick your engine:
+   - **PostgreSQL 16** (`2Gi` / `5Gi` / `10Gi` NVMe · port `5432`)
+   - **MySQL 8.4** (`2Gi` / `5Gi` / `10Gi` NVMe · port `3306`)
+   - **SQLite (libSQL)** (`1Gi` / `3Gi` / `10Gi` NVMe · port `8080`)
+   - **MinIO S3** (`5Gi` / `10Gi` / `25Gi` NVMe · S3 API `9000` / Console `9001`)
+3. Name it (e.g. `prod-pg`) and pick a tier (`Small`, `Medium`, `Large`).
+4. Once status is `Running`, click **Copy URI** / **Copy URL** / **Copy Endpoint** for instant internal cluster DNS (`db-<shortId>.user-<userId>.svc.cluster.local`).
 
 ### Inspecting Tables Visually (No Public Port Needed!)
 Because PostgreSQL is private inside your namespace, you have three clean ways to browse or run SQL:
@@ -410,7 +435,10 @@ Open **Settings** (`/settings`, 8 tabs):
 
 | Stack | Category | Default Port | Plan | Key Notes / Required Env |
 |---|---|---:|---|---|
-| **PostgreSQL 16** | Databases & Cache | `5432` | `db-small` | Private Kata NVMe DB, zero public port, backups & clone |
+| **PostgreSQL 16** | **Databases** (`/databases`) | `5432` | `db-small` | Private Kata NVMe DB, zero public port, backups & clone |
+| **MySQL 8.4** | **Databases** (`/databases`) | `3306` | `db-mysql-small` | Private Kata NVMe DB, SQL backups, clone & resize |
+| **SQLite (libSQL)** | **Databases** (`/databases`) | `8080` | `db-sqlite-small` | Persistent HTTP/libSQL server on Kata NVMe |
+| **MinIO S3** | **Databases** (`/databases`) | `9000` / `9001` | `db-s3-small` | Persistent S3-compatible object store on Kata NVMe |
 | **Redis 7** | Databases & Cache | `6379` | `p-small` | Private mesh cache; ephemeral memory |
 | **Adminer** | Databases & Cache | `8080` | `p-small` | Lightweight web UI for Postgres; delete when done |
 | **pgAdmin** | Databases & Cache | `80` | `p-small` | Requires `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` |
@@ -423,7 +451,7 @@ Open **Settings** (`/settings`, 8 tabs):
 | **Caddy** | Web & CMS | `80` | `p-tiny` | Free Tier Ready |
 | **Ghost CMS** | Web & CMS | `2368` | `p-medium` | Runs in dev mode; ephemeral disk |
 | **WordPress** | Web & CMS | `80` | `p-medium` | Requires external MySQL/MariaDB env vars |
-| **MinIO Object Store** | Storage & DevTools | `9001` | `p-medium` | Console `:9001`, S3 API `:9000` internal. Requires `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` |
+| **MinIO Object Store** | Storage & DevTools | `9001` | *(Moved to Databases)* | Use **Databases → MinIO S3** for persistent NVMe PVC storage |
 | **HTTP Echo / Whoami** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; debug headers & routing |
 | **IT-Tools** | Storage & DevTools | `80` | `p-small` | Developer utilities suite |
 | **Grafana** | Storage & DevTools | `3000` | `p-small` | Sign-ups disabled by default. Requires `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD` |
@@ -447,9 +475,15 @@ All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates 
 | **Kata Pods** | Kata Small | 250m | 256Mi | Dedicated VM kernel | ₹0.35/hr | ~₹256/mo |
 | | Kata Medium | 1 vCPU | 1Gi | Dedicated VM kernel | ₹0.85/hr | ~₹621/mo |
 | | Kata Large | 2 vCPU | 2Gi | Dedicated VM kernel | ₹1.60/hr | ~₹1,168/mo |
-| **PostgreSQL 16** | DB Small | 500m | 1Gi | 5Gi NVMe · Kata (incl.) | ₹0.85/hr | ~₹621/mo |
-| | DB Medium | 1 vCPU | 2Gi | 10Gi NVMe · Kata (incl.) | ₹1.60/hr | ~₹1,168/mo |
-| | DB Large | 2 vCPU | 4Gi | 20Gi NVMe · Kata (incl.) | ₹3.00/hr | ~₹2,190/mo |
+| **PostgreSQL / MySQL** | DB Small | 500m | 1Gi | 2Gi NVMe · Kata (incl.) | ₹0.76/hr | ~₹555/mo |
+| | DB Medium | 1 vCPU | 2Gi | 5Gi NVMe · Kata (incl.) | ₹1.45/hr | ~₹1,059/mo |
+| | DB Large | 2 vCPU | 4Gi | 10Gi NVMe · Kata (incl.) | ₹2.70/hr | ~₹1,971/mo |
+| **SQLite (libSQL)** | SQLite Small | 250m | 512Mi | 1Gi NVMe · Kata (incl.) | ₹0.48/hr | ~₹350/mo |
+| | SQLite Medium | 500m | 1Gi | 3Gi NVMe · Kata (incl.) | ₹0.79/hr | ~₹577/mo |
+| | SQLite Large | 1 vCPU | 2Gi | 10Gi NVMe · Kata (incl.) | ₹1.60/hr | ~₹1,168/mo |
+| **MinIO S3** | S3 Small | 500m | 1Gi | 5Gi NVMe · Kata (incl.) | ₹0.85/hr | ~₹621/mo |
+| | S3 Medium | 1 vCPU | 2Gi | 10Gi NVMe · Kata (incl.) | ₹1.60/hr | ~₹1,168/mo |
+| | S3 Large | 2 vCPU | 4Gi | 25Gi NVMe · Kata (incl.) | ₹3.15/hr | ~₹2,300/mo |
 | **Linux MicroVMs** | Micro | 1 vCPU | 1Gi | 5Gi+ LVM Root (incl.) | ₹1.10/hr | ~₹803/mo |
 | | Small | 2 vCPU | 2Gi | 5Gi+ LVM Root (incl.) | ₹1.90/hr | ~₹1,387/mo |
 | | Medium | 2 vCPU | 4Gi | 5Gi+ LVM Root (incl.) | ₹3.35/hr | ~₹2,446/mo |
@@ -483,12 +517,13 @@ By design, managed PostgreSQL 16 instances have **no public IP or port** — the
 - Verify the database status is **`Running`**.
 - Append `?sslmode=disable` if your ORM tries TLS against the private mesh endpoint.
 
-### Git Deploy build fails or returns `401` / `402` / `409`
-- **`402`:** Free Tiny apps cannot run Git builds — upgrade plan to `Small+`.
-- **`409`:** Another build is already running for that app — wait for it or click **Cancel**.
+### Git Deploy build fails or returns `401` / `402` / `409` / `429`
+- **`402`:** Free Tiny apps cannot run in-cluster Kaniko builds — either switch to **GitHub Actions Deploy Webhook** (free tier supported!) or upgrade plan to `Small+`.
+- **`409`:** A build is already running or queued for that app — wait for it or click **Cancel** in **Manage → Git Deploy**.
+- **`429`:** Your account reached the queue cap (3 queued Kaniko builds) — wait for one to finish or use **GitHub Actions Deploy Webhook**.
 - **Private repo clone fails:** Re-check **Private repository** toggle and verify your GitHub OAuth connection or PAT (`repo` scope) in **Settings → GitHub**.
 - **Registry push denied:** Re-save your registry PAT (`write:packages` for GHCR, Read & Write for Docker Hub) in **Settings → Registries**.
-- **Webhook not triggering:** Confirm GitHub Content type is `application/json`, event is `push`, and the HMAC secret matches exactly.
+- **Webhook not triggering:** For Kaniko push webhooks, confirm Content type is `application/json`, event is `push`, and the HMAC secret matches. For GitHub Actions deploy webhooks, confirm `WREXER_WEBHOOK_SECRET` is set in GitHub repo secrets and `X-Wrexer-Signature` is sent.
 
 ### Linux MicroVM SSH says `Connection refused` or `Permission denied`
 - Wait ~20 seconds until the badge switches from `Cloud-Init Booting` to **`SSH Ready`**.
