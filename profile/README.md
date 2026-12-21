@@ -1,6 +1,6 @@
 # Wrexer Cloud — Complete User Guide & Platform Handbook
 
-> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (deploy straight from Git, GitHub Actions Deploy Webhooks, or custom images)**, **hardware-isolated Kata MicroVM pods**, **private NVMe Managed Databases & S3 (PostgreSQL 16, MySQL 8.4, SQLite/libSQL, MinIO S3)**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — all from a single prepaid INR/USD wallet with **minute-level billing** and **₹0/hr compute when paused**.
+> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (deploy straight from Git, GitHub Actions Deploy Webhooks, or custom images)**, **hardware-isolated Kata MicroVM pods**, **private NVMe Managed Databases & S3 (PostgreSQL 16, MySQL 8.4, SQLite/libSQL, MinIO S3)**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — with an **official `wrexer` CLI + built-in MCP server**, **Ask Wrexer** docs assistant, single prepaid INR/USD wallet, **minute-level billing**, and **₹0/hr compute when paused**.
 
 **Support:** `founder@wrexer.com` · In-console tickets at `/support` · Status endpoint: `/api/status`
 
@@ -17,10 +17,11 @@
 7. [Linux MicroVMs (Firecracker KVM, SSH, LVM Disks & Snapshots)](#7-linux-microvms)
 8. [Domains, Free Aliases & Custom Domain HTTPS](#8-domains-free-aliases--custom-domain-https)
 9. [Billing, Wallet Reserve Holds, Custom Top-Ups & Invoices](#9-billing-wallet-reserve-holds-custom-top-ups--invoices)
-10. [Account Settings, API Keys, SSH Keys & Security](#10-account-settings-api-keys-ssh-keys--security)
-11. [Complete Prebuilt Catalog Reference (19 Stacks)](#11-complete-prebuilt-catalog-reference)
-12. [Pricing Table](#12-pricing-table)
-13. [Troubleshooting FAQ (Solve Common Issues Fast)](#13-troubleshooting-faq)
+10. [Account Settings, API Keys, Registries, GitHub & Security](#10-account-settings-api-keys-registries-github--security)
+11. [Official `wrexer` CLI, `wrexer init` & Built-In MCP Server](#11-official-wrexer-cli-wrexer-init--built-in-mcp-server)
+12. [Complete Prebuilt Catalog Reference](#12-complete-prebuilt-catalog-reference)
+13. [Pricing Table](#13-pricing-table)
+14. [Troubleshooting FAQ (Solve Common Issues Fast)](#14-troubleshooting-faq)
 
 ---
 
@@ -45,6 +46,7 @@
 - **Currency Switcher:** Toggle live display between **₹ INR** and **$ USD** (`$1 = ₹85`). Your choice persists across sessions in `/settings`.
 - **Notifications Bell:** Receive real-time build completions, DB clone notifications, and low-balance warnings.
 - **Activity Log (`/activity`):** Complete audit trail of deployments, restarts, rollbacks, DB operations, scaling, and security events.
+- **Ask Wrexer (Bottom-Right Button):** Built-in docs and read-only workspace assistant. Ask anything about deploying apps, linking databases, CI/CD, DNS, or your current resources (never accesses passwords, tokens, or SSH keys). Rate limit: `25 req/hr` for signed-in users, `6 req/hr` for Guest Preview.
 
 ### Core Isolation Rule (Why Everything Works Cleanly)
 Every account runs inside its own isolated private namespace:
@@ -412,16 +414,16 @@ Go to **Settings → Billing & GSTIN**, fill in your legal name, company name, b
 
 ---
 
-## 10. Account Settings, API Keys, SSH Keys & Security
+## 10. Account Settings, API Keys, Registries, GitHub & Security
 
 Open **Settings** (`/settings`, 8 tabs):
 1. **Profile:** Email, linked OAuth providers (Google / GitHub), namespace ID, and synced INR/USD display currency.
-2. **API Keys:** Create multiple **named API keys** with independent revocation and `last_used_at` tracking. Use them in automation/CI:
+2. **API Keys:** Create up to **10 named API keys** with independent revocation and `last_used_at` tracking. Shown once at creation. Use with the **`wrexer` CLI**, MCP server, scripts, or direct API calls:
    ```bash
    curl -H "Authorization: Bearer <your-api-key>" https://wrexer.com/api/apps
    ```
-3. **Registries:** Save multiple private Docker registry logins (`docker.io`, `ghcr.io`, `registry.gitlab.com`, custom).
-4. **GitHub:** Link GitHub via OAuth (`repo` scope) or save a Personal Access Token for private Git builds and repo listing.
+3. **Registries:** Save multiple private Docker registry logins (`ghcr.io`, `docker.io`, `registry.gitlab.com`). Credentials sync automatically into your namespace for private image pulls and Kaniko builds.
+4. **GitHub:** Link GitHub via OAuth (`repo` scope) or save a Personal Access Token for private Kaniko builds and the repo dropdown picker.
 5. **SSH Keys:** Save your local `ed25519` public keys once (fingerprint verified) and insert them with 1 click when launching Linux MicroVMs.
 6. **Billing & GSTIN:** Legal name, company, address, and GSTIN for receipts.
 7. **Alerts:** Configure low-balance warning threshold and email event toggles.
@@ -429,9 +431,146 @@ Open **Settings** (`/settings`, 8 tabs):
    - **Log out all devices:** Immediately invalidates every active session across all browsers and devices.
    - **Delete account:** Permanently deletes account & resources (requires typing `DELETE`).
 
+### Quick Cheat Sheet: When Do I Need API Keys, Registries, or GitHub?
+
+| Setting Tab | You NEED it when… | You do NOT need it when… |
+|---|---|---|
+| **API Keys** | Using the `wrexer` CLI, `wrexer mcp`, scripts, or CI calling Wrexer's REST API. | Using the web console, or using **GitHub Actions Deploy Webhook** (uses `WREXER_WEBHOOK_SECRET`). |
+| **Registries** | Pulling a **private** image, OR running **Wrexer Kaniko builds** (Kaniko pushes to your registry). | Pulling **public** Docker Hub / GHCR images or public GHCR packages from GitHub Actions. |
+| **GitHub** | Running **Wrexer Kaniko** on a **private** repo, OR wanting the repo picker dropdown. | Using **GitHub Actions Deploy Webhook** (GitHub Actions already accesses your private repo directly). |
+
 ---
 
-## 11. Complete Prebuilt Catalog Reference
+## 11. Official `wrexer` CLI, `wrexer init` & Built-In MCP Server
+
+Manage your entire Wrexer account from your terminal, CI scripts, or AI coding agents (**Antigravity**, **Claude Code**, **Cursor**, **Codex**) using one lightweight npm package with zero external dependencies (Node.js 18.17+).
+
+### Install & Authenticate
+```bash
+# Install globally (or run with `npx wrexer ...`)
+npm install -g wrexer
+
+# Sign in with an API key from Settings → API Keys (saved to ~/.wrexer/config.json, mode 0600)
+wrexer login
+
+# Or use an environment variable (best for CI & scripts)
+export WREXER_API_KEY="wx_..."
+```
+
+### Everyday Commands
+Add **`--json`** to any command for clean machine-readable output. Destructive commands require **`--yes`**.
+
+```bash
+# Account, status & billing
+wrexer whoami
+wrexer status
+wrexer billing balance
+wrexer billing plans
+wrexer billing forecast
+wrexer billing transactions
+
+# Apps (Prebuilt / Custom / Direct from Git)
+wrexer apps list
+wrexer apps get <app>
+wrexer apps create --name web --image nginx:alpine --port 80 --plan p-small --env NODE_ENV=production
+wrexer apps from-git --name my-api --port 3000 --mode external --plan p-tiny --json
+wrexer apps update <app> --image user/app:v2 --env KEY=VAL
+wrexer apps start|stop|restart <app>
+wrexer apps resize <app> --plan p-basic
+wrexer apps autoscale <app> --min 1 --max 3 --cpu 70
+wrexer apps logs <app>
+wrexer apps events <app>
+wrexer apps deployments <app>
+wrexer apps rollback <app> <deploymentId>
+wrexer apps link-db <app> <db>
+wrexer apps git-status <app>
+wrexer apps git-deploy <app>
+wrexer apps builds <app>
+wrexer apps cancel-build <app> <buildId>
+wrexer apps alias <app> <slug>
+wrexer apps wait <app>
+wrexer apps delete <app> --yes
+
+# Databases & S3 (postgres | mysql | sqlite | minio)
+wrexer db list
+wrexer db create --name prod-pg --engine postgres
+wrexer db creds <db>
+wrexer db start|stop <db>
+wrexer db resize <db> --plan db-medium
+wrexer db clone <db> --name staging-pg
+wrexer db snapshot <db>
+wrexer db backups <db>
+wrexer db restore <db> <backupId>
+wrexer db restore <db> --file dump.sql
+wrexer db logs <db>
+wrexer db events <db>
+wrexer db delete <db> --yes
+
+# Linux MicroVMs, Volumes & Snapshots
+wrexer vms list
+wrexer vms create --name dev-vm --plan vm-micro --os ubuntu-24.04 --disk 10
+wrexer vms start|stop|reboot <vm>
+wrexer vms port <vm> 3000
+wrexer vms ssh-key <vm> --out dev-vm.pem
+wrexer vms snapshot <vm> --name clean-base
+wrexer vms volumes
+wrexer vms snapshots
+wrexer vms delete <vm> --yes
+
+# Managed Kubernetes Clusters
+wrexer clusters list
+wrexer clusters create --name k8s-dev --plan vc-starter
+wrexer clusters kubeconfig <cluster> --out kubeconfig.yaml
+wrexer clusters logs <cluster> --pod <pod> --ns <ns>
+wrexer clusters add-node <cluster>
+wrexer clusters remove-node <cluster> <suffix> --yes
+wrexer clusters resize <cluster> --plan vc-pro
+wrexer clusters delete <cluster> --yes
+
+# Custom Domains & Built-in Docs Bot
+wrexer domains list
+wrexer domains add app.example.com
+wrexer domains verify app.example.com
+wrexer domains assign app.example.com <app>
+wrexer domains unassign app.example.com
+wrexer domains delete app.example.com --yes
+wrexer ask "how do I connect an app to postgres?"
+```
+
+### Using `wrexer` with AI Coding Agents (`wrexer init` + `wrexer mcp`)
+
+**1. Project Setup (`wrexer init`)**
+Inside any project folder:
+```bash
+wrexer init
+# optional flags: --claude-md or --agents-md
+```
+This links the directory (`.wrexer.json`) and installs `.agents/skills/wrexer/SKILL.md` so Antigravity, Claude Code, Codex, and Cursor automatically understand exact `wrexer` commands, `--json` output, `0.0.0.0` binding, internal DB DNS (`?sslmode=disable`), and confirmation rules.
+
+**2. Built-In MCP Server (`wrexer mcp`)**
+No extra package needed — `wrexer mcp` runs a stdio MCP server exposing typed tools for apps, Git deploy, logs, events, databases, MicroVMs, clusters, domains, billing, and the docs assistant. After running `wrexer login`, it reads `~/.wrexer/config.json` automatically (no need to repeat your key in the JSON unless you haven't logged in on that machine):
+
+- **Antigravity IDE:** View/manage servers via **Additional Options (`...`) → MCP Servers**, or edit `~/.gemini/config/mcp_config.json`:
+  ```json
+  {
+    "mcpServers": {
+      "wrexer": {
+        "command": "wrexer",
+        "args": ["mcp"]
+      }
+    }
+  }
+  ```
+  *(If your editor can't find the global `wrexer` binary on its `PATH`, use `"command": "npx", "args": ["-y", "wrexer", "mcp"]`. On a machine without `wrexer login`, add `"env": { "WREXER_API_KEY": "wx_..." }`.)*
+- **Cursor:** Add the same `mcpServers` block in Cursor MCP settings.
+- **Claude Code:**
+  ```bash
+  claude mcp add wrexer -- wrexer mcp
+  ```
+
+---
+
+## 12. Complete Prebuilt Catalog Reference
 
 | Stack | Category | Default Port | Plan | Key Notes / Required Env |
 |---|---|---:|---|---|
@@ -460,7 +599,7 @@ Open **Settings** (`/settings`, 8 tabs):
 
 ---
 
-## 12. Pricing Table
+## 13. Pricing Table
 
 All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates = `×730 hrs`.
 
@@ -498,7 +637,7 @@ All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates 
 
 ---
 
-## 13. Troubleshooting FAQ
+## 14. Troubleshooting FAQ
 
 ### App shows `502 Bad Gateway` or `503 Service Unavailable`
 1. Confirm your container listens on **`0.0.0.0`**, not `127.0.0.1` / `localhost`.
