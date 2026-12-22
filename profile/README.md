@@ -39,7 +39,7 @@
 ### Navigating the Console
 - **Sidebar (`Project`):**
   - `Overview` (`/dashboard`) — Unified view of every app, database, cluster, MicroVM, and active burn/hr.
-  - `Apps` (`/apps`) — Prebuilt 19-stack catalog, custom Docker apps, Git CI, scaling, and shells.
+  - `Apps` (`/apps`) — Prebuilt 17-stack catalog, custom Docker apps, Git CI, scaling, and shells.
   - `Databases` (`/databases`) — Private Kata-isolated PostgreSQL 16, MySQL 8.4, SQLite (libSQL), and MinIO S3 instances.
   - `Kubernetes` (`/clusters`) — vCluster (`runc`/`Kata`) and Firecracker K3s multi-node clusters.
   - `Linux MicroVMs` (`/vms`) — Persistent Ubuntu 24.04/22.04 Firecracker KVM machines, `/mnt/data` volumes, and snapshots.
@@ -101,11 +101,11 @@ Every App row displays 3 crisp lines:
   1. **Scale & HPA:** Resize CPU/RAM plan or configure **Horizontal Pod Autoscaling** (min/max replicas + CPU utilization target %).
   2. **Git Deploy:** Switch between **GitHub Actions (Recommended)** and **Build on Wrexer (Kaniko)**, copy/rotate webhook secrets, copy `.github/workflows/deploy.yml`, trigger builds, or inspect/cancel queued & active builds (details in [Section 4](#4-git-push-cicd--github-actions-webhooks)).
   3. **Revisions:** View past image/plan/replica deployments and trigger a **1-click rollback**.
-  4. **Link DB:** Select any of your managed PostgreSQL databases to automatically inject `DATABASE_URL` into the app and redeploy.
+  4. **Link DB:** Select any managed **PostgreSQL 16**, **MySQL 8.4**, **SQLite (libSQL)**, or **MinIO S3** instance to automatically inject `DATABASE_URL` (or `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` for MinIO) into the app and redeploy.
   5. **Events:** Live Kubernetes pod phase, restart counter, crash reason (`OOMKilled`, `CrashLoopBackOff`, `ImagePullBackOff`), and warning events.
   6. **Metrics:** 24-hour CPU (`m`) and RAM (`Mi`) sparkline charts.
 
-> **Important Ephemeral Storage Note:** Regular Apps do **not** attach persistent PVCs yet. Store durable data in **Managed PostgreSQL 16**, an external S3/object store, or deploy stateful self-hosted tools on a **Linux MicroVM** (which has persistent LVM root + movable `/mnt/data` volumes).
+> **Important Ephemeral Storage Note:** Regular Apps do **not** attach persistent PVCs yet. Store durable data in **Managed PostgreSQL 16, MySQL 8.4, SQLite (libSQL), or MinIO S3**, or deploy stateful self-hosted tools on a **Linux MicroVM** (which has persistent LVM root + movable `/mnt/data` volumes).
 
 ---
 
@@ -113,11 +113,11 @@ Every App row displays 3 crisp lines:
 
 Because every resource inside your account shares your private namespace, connecting them is fast, isolated inside the cluster mesh, and never crosses the public internet.
 
-### A. App → Managed PostgreSQL 16 (Recommended: 1-Click)
-1. Provision a PostgreSQL instance in **Databases**.
+### A. App → Managed Databases & MinIO S3 (Recommended: 1-Click)
+1. Provision a PostgreSQL, MySQL, SQLite (libSQL), or MinIO S3 instance in **Databases**.
 2. Open **Apps** → click **Manage** on your app → go to **Link DB**.
-3. Pick your database and click **Link Database**.
-4. Wrexer automatically sets `DATABASE_URL` inside your app's environment and rolls out the update.
+3. Pick your instance and click **Link Database**.
+4. Wrexer automatically sets `DATABASE_URL` (or `S3_ENDPOINT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` for MinIO) inside your app's environment and rolls out the update.
 
 ### B. App → Managed PostgreSQL 16 (Manual)
 1. On **Databases**, click **Copy URI** to copy:
@@ -264,18 +264,21 @@ Every managed database and object store runs inside a **Kata MicroVM-isolated** 
 3. Name it (e.g. `prod-pg`) and pick a tier (`Small`, `Medium`, `Large`).
 4. Once status is `Running`, click **Copy URI** / **Copy URL** / **Copy Endpoint** for instant internal cluster DNS (`db-<shortId>.user-<userId>.svc.cluster.local`).
 
-### Inspecting Tables Visually (No Public Port Needed!)
-Because PostgreSQL is private inside your namespace, you have three clean ways to browse or run SQL:
+### Inspecting Tables & Buckets Visually (No Public Port Needed!)
+Because managed databases and MinIO S3 are private inside your namespace, you have three clean ways to browse data:
 1. **Built-in Web DB Shell:** Click **Shell** on the database row and run:
    ```bash
+   # PostgreSQL 16
    psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
-   \dt
-   SELECT version();
+
+   # MySQL 8.4
+   mysql -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"
    ```
+   *(For **MinIO S3**, port `9000` is the S3 API and port `9001` is the Web Console — both stay private inside your namespace; connect from your apps or use `mc` in Shell.)*
 2. **Deploy Adminer (lightweight) or pgAdmin** from the **Prebuilt Catalog**:
-   - Use **System:** `PostgreSQL`, **Server:** `db-<shortId>.user-<userId>.svc.cluster.local`, **Username/Password/Database:** from your **Inspect** drawer or Copy URI.
+   - In **Adminer**, choose **System:** `PostgreSQL` or `MySQL`, **Server:** `db-<shortId>.user-<userId>.svc.cluster.local`, and paste credentials from your **Inspect** drawer or Copy URI.
    - Delete the public Adminer/pgAdmin app when finished for security!
-3. **One-Click SQL Dump Download:** Click **Backup** on any running database to download a `.sql` dump directly to your laptop.
+3. **One-Click SQL Dump Download:** Click **Backup** on any running Postgres or MySQL database to download a `.sql` dump directly to your laptop.
 
 ### Snapshots, Restore, Clone & Resize (**Manage** Modal)
 - **Take Snapshot:** Creates an instant compressed snapshot inside Wrexer (automated daily backups also retain the last 7 snapshots).
@@ -692,7 +695,7 @@ resource "wrexer_cluster" "k8s" {
   terraform import wrexer_vm.worker <vm-uuid>
   terraform import wrexer_cluster.k8s <cluster-uuid>
   ```
-- **Remote State:** Spin up a `wrexer_database` with `engine = "minio"` (S3-compatible) and point Terraform's `backend "s3"` at it, or use HCP Terraform / Cloudflare R2 / AWS S3.
+- **Remote State:** For Terraform running from your laptop or CI (e.g., GitHub Actions), store `.tfstate` locally (default for learning) or use a publicly reachable backend like **Cloudflare R2** (free S3-compatible tier), **AWS S3**, or **HCP Terraform**. *(Note: Wrexer's Managed **MinIO S3** has no public port on `:9000` by design, so it cannot be used as `backend "s3"` from outside your cluster namespace.)*
 - **Terraform + Ansible:** Use `wrexer_vm`'s `ssh_host`, `ssh_port`, and `username` outputs with `templatefile()` / `local_file` to auto-generate an Ansible `inventory.ini` for configuring inside your MicroVMs over SSH.
 - **Day-1 vs. Day-2:** Use **Terraform** to create/update/destroy infrastructure, and **`wrexer` CLI** for logs, events, DB backups, restarts, and MCP workflows.
 
@@ -704,30 +707,38 @@ resource "wrexer_cluster" "k8s" {
 
 ## 13. Complete Prebuilt Catalog Reference
 
-| Stack | Category | Default Port | Plan | Key Notes / Required Env |
+### Managed Databases & Object Storage (Persistent NVMe, Kata-Isolated)
+
+| Engine | Location | Port | Plan | Key Notes |
 |---|---|---:|---|---|
 | **PostgreSQL 16** | **Databases** (`/databases`) | `5432` | `db-small` | Private Kata NVMe DB, zero public port, backups & clone |
 | **MySQL 8.4** | **Databases** (`/databases`) | `3306` | `db-mysql-small` | Private Kata NVMe DB, SQL backups, clone & resize |
 | **SQLite (libSQL)** | **Databases** (`/databases`) | `8080` | `db-sqlite-small` | Persistent HTTP/libSQL server on Kata NVMe |
-| **MinIO S3** | **Databases** (`/databases`) | `9000` / `9001` | `db-s3-small` | Persistent S3-compatible object store on Kata NVMe |
-| **Redis 7** | Databases & Cache | `6379` | `p-small` | Private mesh cache; ephemeral memory |
-| **Adminer** | Databases & Cache | `8080` | `p-small` | Lightweight web UI for Postgres; delete when done |
+| **MinIO S3** | **Databases** (`/databases`) | `9000` / `9001` | `db-s3-small` | Persistent S3-compatible object store on Kata NVMe (private inside namespace) |
+
+### Prebuilt Apps Catalog (Ephemeral Container Disk Unless Backed by a Managed DB)
+
+> ⚠️ **Persistence Reminder:** Apps do not attach persistent PVCs. Any local SQLite/disk state resets on stop/restart — connect a Managed DB where supported, or deploy stateful tools on a **Linux MicroVM** (`/vms`) for persistent LVM storage.
+
+| Stack | Category | Default Port | Plan | Persistence / Required Env |
+|---|---|---:|---|---|
+| **Redis 7** | Databases & Cache | `6379` | `p-small` | Ephemeral in-memory private mesh cache |
+| **Adminer** | Databases & Cache | `8080` | `p-small` | Stateless DB web UI (Postgres/MySQL); delete when done |
 | **pgAdmin** | Databases & Cache | `80` | `p-small` | Requires `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` |
-| **RabbitMQ** | Databases & Cache | `15672` | `p-small` | Public URL = Mgmt UI (`:15672`); AMQP is `:5672` internal. Requires `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` |
-| **PocketBase** | Databases & Cache | `8090` | `p-tiny` | Free Tier Ready; open `/_/` to create admin |
-| **Meilisearch** | Databases & Cache | `7700` | `p-small` | Requires `MEILI_MASTER_KEY` (16+ bytes) |
-| **n8n Automation** | Automation & AI | `5678` | `p-medium` | `N8N_PROXY_HOPS=1` preconfigured for Traefik TLS |
+| **RabbitMQ** | Databases & Cache | `15672` | `p-small` | Public URL = Mgmt UI (`:15672`); AMQP is `:5672` internal. Requires `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS`; ephemeral disk |
+| **PocketBase** | Databases & Cache | `8090` | `p-tiny` | ⚠️ **Ephemeral (SQLite on local disk)** — demo/testing only; use a Linux MicroVM for persistent data |
+| **Meilisearch** | Databases & Cache | `7700` | `p-small` | ⚠️ **Ephemeral** — requires `MEILI_MASTER_KEY` (16+ bytes); demo/testing or re-indexable data only |
+| **n8n Automation** | Automation & AI | `5678` | `p-medium` | `N8N_PROXY_HOPS=1` preconfigured; set `DB_TYPE=postgresdb` + `DB_POSTGRESDB_*` env vars to persist workflows in Managed Postgres |
 | **NocoDB** | Automation & AI | `8080` | `p-medium` | Set `NC_DB` to Wrexer Postgres URI for persistent tables |
-| **Nginx** | Web & CMS | `80` | `p-tiny` | Free Tier Ready |
-| **Caddy** | Web & CMS | `80` | `p-tiny` | Free Tier Ready |
-| **Ghost CMS** | Web & CMS | `2368` | `p-medium` | Runs in dev mode; ephemeral disk |
-| **WordPress** | Web & CMS | `80` | `p-medium` | Requires external MySQL/MariaDB env vars |
-| **MinIO Object Store** | Storage & DevTools | `9001` | *(Moved to Databases)* | Use **Databases → MinIO S3** for persistent NVMe PVC storage |
-| **HTTP Echo / Whoami** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; debug headers & routing |
-| **IT-Tools** | Storage & DevTools | `80` | `p-small` | Developer utilities suite |
-| **Grafana** | Storage & DevTools | `3000` | `p-small` | Sign-ups disabled by default. Requires `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD` |
-| **Uptime Kuma** | Storage & DevTools | `3001` | `p-small` | HTTP/TCP/ping monitor dashboard |
-| **Vaultwarden** | Storage & DevTools | `80` | `p-tiny` | Free Tier Ready; set `SIGNUPS_ALLOWED=false` after setup |
+| **Nginx** | Web & CMS | `80` | `p-tiny` | Stateless · Free Tier Ready |
+| **Caddy** | Web & CMS | `80` | `p-tiny` | Stateless · Free Tier Ready |
+| **Ghost CMS** | Web & CMS | `2368` | `p-medium` | ⚠️ **Ephemeral** dev mode; back with Managed MySQL or use a Linux MicroVM |
+| **WordPress** | Web & CMS | `80` | `p-medium` | Connect to Managed MySQL 8.4 via `WORDPRESS_DB_*` env vars |
+| **HTTP Echo / Whoami** | Storage & DevTools | `80` | `p-tiny` | Stateless · Free Tier Ready; debug headers & routing |
+| **IT-Tools** | Storage & DevTools | `80` | `p-small` | Stateless developer utilities suite |
+| **Grafana** | Storage & DevTools | `3000` | `p-small` | Requires `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD`; set `GF_DATABASE_TYPE=postgres` + `GF_DATABASE_*` env vars to persist dashboards |
+| **Uptime Kuma** | Storage & DevTools | `3001` | `p-small` | ⚠️ **Ephemeral (SQLite on local disk)** — demo/testing only; use a Linux MicroVM for persistent monitors |
+| **Vaultwarden** | Storage & DevTools | `80` | `p-tiny` | Set `DATABASE_URL` to Managed Postgres/MySQL (`?sslmode=disable`) for persistent vaults & `SIGNUPS_ALLOWED=false`; **do not use ephemeral disk for real passwords** |
 
 ---
 
@@ -780,8 +791,8 @@ All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates 
 1. Check **Manage → Events** for `OOMKilled` (upgrade RAM tier), missing env vars, or wrong startup `command`/`args`.
 2. If you see `ImagePullBackOff`, verify the image tag exists and, for private images, save valid credentials in **Settings → Registries**.
 
-### Cannot connect to PostgreSQL from outside Wrexer
-By design, managed PostgreSQL 16 instances have **no public IP or port** — they are isolated inside your private Kubernetes namespace. Connect from your Wrexer App via **Link DB** or internal DNS, use **Web DB Shell**, or temporarily deploy **Adminer / pgAdmin**.
+### Cannot connect to Managed Databases / MinIO S3 from outside Wrexer
+By design, managed **PostgreSQL 16, MySQL 8.4, SQLite (libSQL), and MinIO S3** instances have **no public IP or port** — they are isolated inside your private Kubernetes namespace. Connect from your Wrexer App via **Link DB** or internal DNS, use **Web DB Shell**, or temporarily deploy **Adminer / pgAdmin**.
 
 ### App says `Connection Refused` to PostgreSQL
 - Use the exact internal hostname (`db-<shortId>.user-<userId>.svc.cluster.local:5432`), NOT `localhost`.
@@ -817,4 +828,4 @@ Open a ticket at **Support** (`/support`) and include your App/DB/VM name, ID, a
 
 ---
 
-© 2026 **Wrexer Cloud** ([wrexer.com](https://wrexer.com)) · House No. 895, Sudhakar Nagar, Satara Parisar, Chhatrapati Sambhajinagar, Maharashtra, India.
+© 2026 **Wrexer Cloud** ([wrexer.com](https://wrexer.com)) · Support: `founder@wrexer.com`
