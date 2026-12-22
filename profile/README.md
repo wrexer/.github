@@ -1,6 +1,6 @@
 # Wrexer Cloud — Complete User Guide & Platform Handbook
 
-> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (deploy straight from Git, GitHub Actions Deploy Webhooks, or custom images)**, **hardware-isolated Kata MicroVM pods**, **private NVMe Managed Databases & S3 (PostgreSQL 16, MySQL 8.4, SQLite/libSQL, MinIO S3)**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — with an **official `wrexer` CLI + built-in MCP server**, **Ask Wrexer** docs assistant, single prepaid INR/USD wallet, **minute-level billing**, and **₹0/hr compute when paused**.
+> **Wrexer Cloud** ([https://wrexer.com](https://wrexer.com)) is a unified developer cloud control plane where you can run **Docker apps (deploy straight from Git, GitHub Actions Deploy Webhooks, or custom images)**, **hardware-isolated Kata MicroVM pods**, **private NVMe Managed Databases & S3 (PostgreSQL 16, MySQL 8.4, SQLite/libSQL, MinIO S3)**, **persistent Firecracker Linux MicroVMs**, and **managed Kubernetes clusters (vCluster & Firecracker K3s)** — with an **official Terraform provider (`wrexer/wrexer`)**, **official `wrexer` CLI + built-in MCP server**, **Ask Wrexer** docs assistant, single prepaid INR/USD wallet, **minute-level billing**, and **₹0/hr compute when paused**.
 
 **Support:** `founder@wrexer.com` · In-console tickets at `/support` · Status endpoint: `/api/status`
 
@@ -19,9 +19,10 @@
 9. [Billing, Wallet Reserve Holds, Custom Top-Ups & Invoices](#9-billing-wallet-reserve-holds-custom-top-ups--invoices)
 10. [Account Settings, API Keys, Registries, GitHub & Security](#10-account-settings-api-keys-registries-github--security)
 11. [Official `wrexer` CLI, `wrexer init` & Built-In MCP Server](#11-official-wrexer-cli-wrexer-init--built-in-mcp-server)
-12. [Complete Prebuilt Catalog Reference](#12-complete-prebuilt-catalog-reference)
-13. [Pricing Table](#13-pricing-table)
-14. [Troubleshooting FAQ (Solve Common Issues Fast)](#14-troubleshooting-faq)
+12. [Official Terraform Provider (`wrexer/wrexer`)](#12-official-terraform-provider-wrexerwrexer)
+13. [Complete Prebuilt Catalog Reference](#13-complete-prebuilt-catalog-reference)
+14. [Pricing Table](#14-pricing-table)
+15. [Troubleshooting FAQ (Solve Common Issues Fast)](#15-troubleshooting-faq)
 
 ---
 
@@ -570,7 +571,138 @@ No extra package needed — `wrexer mcp` runs a stdio MCP server exposing typed 
 
 ---
 
-## 12. Complete Prebuilt Catalog Reference
+## 12. Official Terraform Provider (`wrexer/wrexer`)
+
+Manage your Wrexer Cloud infrastructure declaratively using **Terraform** (or OpenTofu) — published publicly on the official Terraform Registry.
+
+- **Terraform Registry:** [registry.terraform.io/providers/wrexer/wrexer/latest](https://registry.terraform.io/providers/wrexer/wrexer/latest)
+- **Source & Examples:** [github.com/wrexer/terraform-provider-wrexer](https://github.com/wrexer/terraform-provider-wrexer)
+- **Console Guide:** [wrexer.com/guides/terraform-provider-wrexer](https://wrexer.com/guides/terraform-provider-wrexer)
+
+### Quick Start (3 Steps)
+
+1. Authenticate once with your API key (create one in **Settings → API Keys**):
+   ```bash
+   wrexer login
+   # or: export WREXER_API_KEY="wx_..."
+   ```
+2. Create `main.tf`:
+   ```hcl
+   terraform {
+     required_providers {
+       wrexer = {
+         source  = "wrexer/wrexer"
+         version = "~> 0.1"
+       }
+     }
+   }
+
+   provider "wrexer" {}
+
+   resource "wrexer_app" "hello" {
+     name    = "tf-hello"
+     image   = "nginx:alpine"
+     port    = 80
+     plan_id = "p-tiny"
+   }
+
+   output "url" {
+     value = wrexer_app.hello.url
+   }
+   ```
+3. Apply:
+   ```bash
+   terraform init
+   terraform plan
+   terraform apply
+   ```
+
+> **Auth resolution order:** `provider "wrexer" {}` attributes (`api_key`, `endpoint`) → env vars (`WREXER_API_KEY`, `WREXER_API_URL`) → `~/.wrexer/config.json` (written by `wrexer login`) → default `https://wrexer.com/api`.
+
+### Available Data Sources & Resources
+
+| Type | Name | What It Manages |
+|---|---|---|
+| Data Source | `wrexer_plans` | Lists available plans (optional `runtime` filter). |
+| Data Source | `wrexer_balance` | Reads prepaid wallet & reserve balance. |
+| Resource | `wrexer_app` | Container Apps: rolling image/env/replica updates, `plan_id` resize, `alias`, `connected_database_id`, `autoscale` (HPA). |
+| Resource | `wrexer_database` | Private Kata-isolated PostgreSQL 16, MySQL 8.4, SQLite/libSQL, and MinIO S3 (in-place resize + sensitive `/credentials`). |
+| Resource | `wrexer_domain` | Custom domains with DNS `A`/`TXT` verification outputs, optional `verify = true`, and `app_id` attach. |
+| Resource | `wrexer_vm` | Firecracker KVM MicroVMs (in-place `http_port`/`alias`, SSH endpoint + sensitive `private_key`). |
+| Resource | `wrexer_vm_volume` | Persistent LVM block volumes (`1–40 GiB`). |
+| Resource | `wrexer_vm_volume_attachment` | Attaches a volume at `/mnt/data` (auto-stops/restarts running VMs when `manage_vm_power = true`). |
+| Resource | `wrexer_cluster` | Tier-1 vCluster (in-place resize) & Tier-2 Firecracker K3s (`worker_count` scaling); exports sensitive `kubeconfig`. |
+| Resource | `wrexer_ssh_key` | Reusable account SSH public keys. |
+| Resource | `wrexer_registry` | Private container registry credentials (write-only sensitive `token`). |
+
+### Full-Stack Example (DB → App + HPA, MicroVM + Ansible Inventory, Kubernetes)
+
+```hcl
+resource "wrexer_database" "main" {
+  name    = "shop-db"
+  engine  = "postgres"
+  plan_id = "db-small"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "wrexer_app" "api" {
+  name                  = "shop-api"
+  image                 = "ghcr.io/you/shop-api:1.0.0"
+  port                  = 3000
+  plan_id               = "p-small"
+  replicas              = 2
+  alias                 = "my-shop-api"
+  connected_database_id = wrexer_database.main.id
+
+  autoscale {
+    min_replicas = 2
+    max_replicas = 5
+    cpu_target   = 70
+  }
+
+  env = {
+    NODE_ENV = "production"
+  }
+}
+
+resource "wrexer_vm" "worker" {
+  name           = "tf-worker"
+  plan_id        = "vm-micro"
+  os_id          = "ubuntu-24.04"
+  disk_size_gb   = 5
+  http_port      = 8080
+  ssh_public_key = file("~/.ssh/id_ed25519.pub")
+}
+
+resource "wrexer_cluster" "k8s" {
+  name    = "tf-cluster"
+  plan_id = "vc-starter"
+}
+```
+
+### Importing Existing Resources & Remote State
+
+- **Import** any existing console/CLI resource by its UUID:
+  ```bash
+  terraform import wrexer_app.api <app-uuid>
+  terraform import wrexer_database.main <database-uuid>
+  terraform import wrexer_vm.worker <vm-uuid>
+  terraform import wrexer_cluster.k8s <cluster-uuid>
+  ```
+- **Remote State:** Spin up a `wrexer_database` with `engine = "minio"` (S3-compatible) and point Terraform's `backend "s3"` at it, or use HCP Terraform / Cloudflare R2 / AWS S3.
+- **Terraform + Ansible:** Use `wrexer_vm`'s `ssh_host`, `ssh_port`, and `username` outputs with `templatefile()` / `local_file` to auto-generate an Ansible `inventory.ini` for configuring inside your MicroVMs over SSH.
+- **Day-1 vs. Day-2:** Use **Terraform** to create/update/destroy infrastructure, and **`wrexer` CLI** for logs, events, DB backups, restarts, and MCP workflows.
+
+### Upgrading the Provider
+- Fresh projects with `version = "~> 0.1"` pull the latest `0.1.x` automatically on `terraform init`.
+- Existing projects run `terraform init -upgrade` to update `.terraform.lock.hcl`.
+
+---
+
+## 13. Complete Prebuilt Catalog Reference
 
 | Stack | Category | Default Port | Plan | Key Notes / Required Env |
 |---|---|---:|---|---|
@@ -599,7 +731,7 @@ No extra package needed — `wrexer mcp` runs a stdio MCP server exposing typed 
 
 ---
 
-## 13. Pricing Table
+## 14. Pricing Table
 
 All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates = `×730 hrs`.
 
@@ -637,7 +769,7 @@ All rates in **INR** (toggle USD in console at `$1 = ₹85`). Monthly estimates 
 
 ---
 
-## 14. Troubleshooting FAQ
+## 15. Troubleshooting FAQ
 
 ### App shows `502 Bad Gateway` or `503 Service Unavailable`
 1. Confirm your container listens on **`0.0.0.0`**, not `127.0.0.1` / `localhost`.
